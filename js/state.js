@@ -737,6 +737,12 @@ export const state = sprae(document.body, {
   async submitSession() {
     if (this.submitting) return;
 
+    if (!auth.active) {
+      this._showToast('✗ Signed out — your draft is kept on this device. Sign in to submit.');
+      this._showLogin();
+      return;
+    }
+
     // Writing requires sankirtan:create (sankirtan:view is read-only). Catch it
     // here with a clear message instead of letting the API return a bare 403.
     if (!auth.can('sankirtan:create')) {
