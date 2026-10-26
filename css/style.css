@@ -26,7 +26,8 @@ body {
 #app-header {
   background: linear-gradient(135deg, var(--c-sankirtan-strong) 0%, var(--c-sankirtan-dark) 100%);
   color: var(--c-surface);
-  height: var(--h-header);
+  height: calc(var(--h-header) + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
   position: sticky;
   top: 0;
   z-index: 100;
@@ -52,7 +53,7 @@ body {
   min-width: 0;
 }
 
-.btn-back {
+.btn-back, .btn-reload {
   background: rgba(255,255,255,0.15);
   border: 1px solid rgba(255,255,255,0.3);
   color: var(--c-surface);
@@ -68,7 +69,7 @@ body {
   transition: background var(--transition);
   line-height: 1;
 }
-.btn-back:hover { background: rgba(255,255,255,0.25); }
+.btn-back:hover, .btn-reload:hover { background: rgba(255,255,255,0.25); }
 
 .brand-text h1 {
   font-size: 1rem;
@@ -1782,6 +1783,23 @@ body {
   font-size: 0.9rem;
   font-weight: 600;
   color: var(--c-text);
+}
+
+/* ── Pull-to-refresh pill ── */
+.ptr {
+  position: fixed;
+  top: calc(var(--h-header) + env(safe-area-inset-top) + var(--s-sm));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 400;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--c-surface);
+  box-shadow: var(--sh-md);
+  color: var(--c-accent);
+  font-size: var(--f-sm);
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 /* ════════════════════════════════════════

@@ -226,6 +226,9 @@ export const state = sprae(document.body, {
   pendingError: '',
   toastVisible: false,
   toastText:    '',
+  // Home-screen apps have no browser chrome, so the app carries its own reload.
+  isStandalone: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
+  ptrArmed:     false,   // pull-to-refresh pulled past the threshold
 
   // ── Navigation ─────────────────────────────────────────
 
@@ -256,13 +259,32 @@ export const state = sprae(document.body, {
     return 'ISKCON Montréal';
   },
 
+  reloadApp() {
+    this._saveDraft();
+    location.reload();
+  },
+
   // ── Landing ────────────────────────────────────────────
 
-  async startSession() {
-    const discarded = Sessions.getTotalBooks();
+  // An unsubmitted count that isn't already queued or archived. Start resumes it
+  // rather than discarding — clearing is the summary sheet's explicit "Clear count".
+  hasOpenCount() {
+    return this.step === 'landing' && Sessions.getTotalBooks() > 0
+      && !Sessions.hasRecordOf(Sessions.getIdempotencyKey());
+  },
 
-    // Clear the draft too — otherwise a reload before the first tap (iOS evicts
-    // backgrounded tabs on screen-lock) resurrects the previous count.
+  startLabel() {
+    if (!this.hasOpenCount()) return 'Start Session';
+    const n = Sessions.getTotalBooks();
+    return `Resume count · ${n} ${n === 1 ? 'book' : 'books'}`;
+  },
+
+  async startSession() {
+    if (this.hasOpenCount()) {
+      this.goto('books');
+      return;
+    }
+
     Sessions.clear();
     this._clearDraft();
     this.sessionLocation = '';
@@ -280,10 +302,6 @@ export const state = sprae(document.body, {
       }));
     }
     this._syncTotals();
-
-    if (discarded > 0) {
-      this._showToast(`Started fresh — previous count of ${discarded} book(s) discarded.`);
-    }
   },
 
   // ── Books ──────────────────────────────────────────────
@@ -1327,8 +1345,10 @@ export const state = sprae(document.body, {
     this.userName = auth.displayName();
     this.goto('landing');
 
+    // Cached catalog first, so the draft is back before the landing screen can be
+    // tapped — a slow network fetch here once let "Start" wipe an unsubmitted count.
     this.catalogLoading = true;
-    const bookResult = await Catalog.loadBooks(true);
+    const bookResult = await Catalog.loadBooks(false);
     this._refreshLanguages();
     this.catalogLoading = false;
 
@@ -1336,6 +1356,7 @@ export const state = sprae(document.body, {
     // (iOS Safari discards backgrounded tabs on screen-lock).
     this._restoreDraft();
 
+    if (bookResult.source === 'cache') this.refreshCatalog();
     if (bookResult.source === 'empty') {
       this.catalogNotice = 'Could not load book catalog — check your connection.';
     }
@@ -1387,3 +1408,38 @@ document.addEventListener('visibilitychange', () => {
 });
 // pagehide is the last reliable beat before the page is frozen/discarded.
 window.addEventListener('pagehide', () => state._saveDraft());
+
+// ── Home-screen app ────────────────────────────────────────
+// No browser chrome: pull down from the top to reload, like the header ↻.
+const PTR_THRESHOLD = 70;
+let _ptrStartY = null;
+if (state.isStandalone) {
+  document.addEventListener('touchstart', e => {
+    const canPull = window.scrollY <= 0 && !state.langSheetOpen && !state.summaryOpen
+      && !e.target.closest('input, textarea');
+    _ptrStartY = canPull ? e.touches[0].clientY : null;
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (_ptrStartY === null) return;
+    const armed = window.scrollY <= 0 && e.touches[0].clientY - _ptrStartY > PTR_THRESHOLD;
+    if (armed !== state.ptrArmed) state.ptrArmed = armed;
+  }, { passive: true });
+  document.addEventListener('touchend', () => {
+    const armed = state.ptrArmed;
+    _ptrStartY = null;
+    state.ptrArmed = false;
+    if (armed) state.reloadApp();
+  });
+  document.addEventListener('touchcancel', () => { _ptrStartY = null; state.ptrArmed = false; });
+
+  // iOS can leave the viewport shifted after the keyboard closes, so taps land
+  // off the buttons they're aimed at; a 1px scroll nudge realigns it.
+  document.addEventListener('focusout', e => {
+    if (!e.target.matches('input, textarea')) return;
+    setTimeout(() => {
+      const y = window.scrollY;
+      window.scrollTo({ top: y + 1, behavior: 'instant' });
+      window.scrollTo({ top: y, behavior: 'instant' });
+    }, 50);
+  });
+}
