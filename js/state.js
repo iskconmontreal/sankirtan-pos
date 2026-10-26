@@ -3,12 +3,12 @@
    The logged-in user is the distributor; sessions are attributed server-side.
 */
 
-import sprae from './vendor/sprae.js';
-import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js';
-import { Catalog } from './catalog.js';
-import { Sessions } from './sessions.js';
-import { DB } from './db.js';
-import { auth } from './auth.js';
+import sprae from './vendor/sprae.js?v=20261025';
+import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261025';
+import { Catalog } from './catalog.js?v=20261025';
+import { Sessions } from './sessions.js?v=20261025';
+import { DB } from './db.js?v=20261025';
+import { auth } from './auth.js?v=20261025';
 
 // ── Module-level non-reactive ──────────────────────────────
 let _toastTimer       = null;

@@ -5,8 +5,8 @@
    show the login step (auth keys are cleared, the offline queue is NOT).
 */
 
-import { CONFIG } from './config.js';
-import { auth } from './auth.js';
+import { CONFIG } from './config.js?v=20261025';
+import { auth } from './auth.js?v=20261025';
 
 function _base() {
   return CONFIG.GOLOKA_URL.replace(/\/$/, '');
