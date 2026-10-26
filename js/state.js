@@ -1409,6 +1409,20 @@ document.addEventListener('visibilitychange', () => {
 // pagehide is the last reliable beat before the page is frozen/discarded.
 window.addEventListener('pagehide', () => state._saveDraft());
 
+// ── Visible viewport ───────────────────────────────────────
+// iOS leaves fixed-bottom elements behind the keyboard (the number pad has no
+// Done key), which hid the totals bar and its Next button while keying in.
+// Bottom-anchored UI follows --vv-bottom: the keyboard's height, or 0.
+function _syncViewport() {
+  const vv = window.visualViewport;
+  const kb = vv && vv.scale <= 1.01 ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0;
+  document.documentElement.style.setProperty('--vv-bottom', kb + 'px');
+  document.documentElement.classList.toggle('kb-open', kb > 0);
+}
+window.visualViewport?.addEventListener('resize', _syncViewport);
+window.visualViewport?.addEventListener('scroll', _syncViewport);
+_syncViewport();
+
 // ── Home-screen app ────────────────────────────────────────
 // No browser chrome: pull down from the top to reload, like the header ↻.
 const PTR_THRESHOLD = 70;

@@ -562,7 +562,7 @@ body {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 0;
+  bottom: var(--vv-bottom, 0px);
   z-index: 310;
   max-width: var(--w-max);
   margin: 0 auto;
@@ -912,7 +912,7 @@ body {
 /* Sticky totals bar */
 .totals-bar {
   position: fixed;
-  bottom: 0;
+  bottom: var(--vv-bottom, 0px);
   left: 0;
   right: 0;
   background: var(--c-surface);
@@ -928,6 +928,7 @@ body {
   max-width: var(--w-max);
   margin: 0 auto;
 }
+.kb-open .totals-bar { padding-bottom: 14px; }
 
 .totals-summary {
   display: flex;
@@ -1759,7 +1760,7 @@ body {
    ════════════════════════════════════════ */
 .toast {
   position: fixed;
-  bottom: 24px;
+  bottom: calc(24px + var(--vv-bottom, 0px));
   right: 16px;
   background: var(--c-surface);
   border-radius: var(--r-md);
