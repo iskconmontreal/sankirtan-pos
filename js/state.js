@@ -5,13 +5,13 @@
    The logged-in user is the distributor; sessions are attributed server-side.
 */
 
-import sprae from './vendor/sprae.js?v=20261029';
-import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261029';
-import { Catalog } from './catalog.js?v=20261029';
-import { Sessions } from './sessions.js?v=20261029';
-import { DB } from './db.js?v=20261029';
-import { auth } from './auth.js?v=20261029';
-import { Street, catalogBook } from './street.js?v=20261029';
+import sprae from './vendor/sprae.js?v=20261030';
+import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261030';
+import { Catalog } from './catalog.js?v=20261030';
+import { Sessions } from './sessions.js?v=20261030';
+import { DB } from './db.js?v=20261030';
+import { auth } from './auth.js?v=20261030';
+import { Street, catalogBook } from './street.js?v=20261030';
 
 // ── Module-level non-reactive ──────────────────────────────
 let _toastTimer       = null;
@@ -229,7 +229,11 @@ export const state = sprae(document.body, {
   streetText:        '',
   streetFileCount:   0,
   streetBusy:        false,
-  streetProgress:    '',
+  // While reading: the fixed step list, and which step is running. Rows are never
+  // replaced (Sprae would move a replaced row to the end), so state is derived.
+  streetSteps:       [],
+  streetStepAt:      0,
+  streetStepFailed:  false,
   streetError:       '',
   streetRows:        [],
   streetCash:        '',
@@ -1348,6 +1352,7 @@ export const state = sprae(document.body, {
     this.streetText      = '';
     this.streetFileCount = 0;
     this.streetError     = '';
+    this.streetSteps     = [];
     this.streetRows      = [];
     this.goto('street');
     if (Catalog.books.length === 0) this._loadBooks();
@@ -1375,30 +1380,44 @@ export const state = sprae(document.body, {
     return this.streetMode === 'text' ? this.streetText.trim() !== '' : this.streetFileCount > 0;
   },
 
+  // Every step is listed up front and ticks off as it finishes, so the devotee
+  // always sees what is happening and how much is left.
   async readStreet() {
     if (this.streetBusy || !this.streetCanRead()) return;
     if (!navigator.onLine) {
       this.streetError = 'Reading the notes needs internet. Your WhatsApp messages stay where they are — try again once online.';
       return;
     }
-    this.streetBusy  = true;
+    const shots     = this.streetMode === 'shots';
+    const needBooks = Catalog.books.length === 0;
+    const labels = [];
+    if (needBooks) labels.push('Loading the book list');
+    if (shots) _streetFiles.forEach((_, i) => labels.push(`Reading screenshot ${i + 1} of ${_streetFiles.length}`));
+    labels.push('Understanding your notes');
+    if (shots) labels.push('Preparing your review');
+    this.streetSteps      = labels.map((label, i) => ({ label, i }));
+    this.streetStepAt     = 0;
+    this.streetStepFailed = false;
+    this.streetBusy       = true;
     this.streetError = '';
+
+    const step = async work => {
+      const out = await work();
+      this.streetStepAt += 1;
+      return out;
+    };
     try {
-      if (Catalog.books.length === 0) await this._loadBooks();
+      if (needBooks) await step(() => this._loadBooks());
       let parsed, crops = null;
-      if (this.streetMode === 'text') {
-        this.streetProgress = 'Understanding your notes…';
-        parsed = await DB.streetParse({ text: this.streetText });
+      if (!shots) {
+        parsed = await step(() => DB.streetParse({ text: this.streetText }));
       } else {
         const pages = [];
-        for (let i = 0; i < _streetFiles.length; i++) {
-          this.streetProgress = `Reading screenshot ${i + 1} of ${_streetFiles.length}…`;
-          pages.push(await DB.streetOcr(_streetFiles[i]));
-        }
-        this.streetProgress = 'Understanding your notes…';
-        parsed = await DB.streetParse({ pages: pages.map(p => p.lines.map(l => l.text)) });
-        crops = await Street.crops(_streetFiles, pages, parsed.lines);
+        for (const file of _streetFiles) pages.push(await step(() => DB.streetOcr(file)));
+        parsed = await step(() => DB.streetParse({ pages: pages.map(p => p.lines.map(l => l.text)) }));
+        crops  = await step(() => Street.crops(_streetFiles, pages, parsed.lines));
       }
+      this.streetSteps       = [];
       this.streetRows        = Street.toRows(parsed.lines, crops);
       this.streetMoneyEdited = false;
       this.streetOffOpen     = false;
@@ -1407,12 +1426,28 @@ export const state = sprae(document.body, {
       this._refreshStreetMoney();
       this.goto('street-review');
     } catch (err) {
+      this.streetStepFailed = true;
       if (err.authExpired) { this._showLogin(); return; }
       this.streetError = err.message || 'Could not read the notes.';
     } finally {
-      this.streetBusy     = false;
-      this.streetProgress = '';
+      this.streetBusy = false;
     }
+  },
+
+  streetStepState(i) {
+    if (i < this.streetStepAt) return 'done';
+    if (i > this.streetStepAt) return 'wait';
+    return this.streetStepFailed ? 'fail' : this.streetBusy ? 'run' : 'wait';
+  },
+
+  streetCurrentStep() {
+    return this.streetSteps[this.streetStepAt]?.label || '';
+  },
+
+  // Back to the form after a failed read, notes and screenshots kept.
+  closeStreetSteps() {
+    this.streetSteps = [];
+    this.streetError = '';
   },
 
   _refreshStreetMoney() {

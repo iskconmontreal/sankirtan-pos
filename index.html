@@ -7,8 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Sankirtan POS — ISKCON Montréal</title>
-  <link rel="stylesheet" href="css/tokens.css?v=20261029">
-  <link rel="stylesheet" href="css/style.css?v=20261029">
+  <link rel="stylesheet" href="css/tokens.css?v=20261030">
+  <link rel="stylesheet" href="css/style.css?v=20261030">
 </head>
 <body>
 
@@ -580,6 +580,30 @@
     <!-- ───────────── STEP: STREET NOTES (input) ───────────── -->
     <section class="step-section" :if="step === 'street'">
 
+      <div class="street-progress" :if="streetSteps.length > 0" role="status" aria-live="polite">
+        <div class="spinner" :if="streetBusy"></div>
+        <div class="street-progress-title" :text="streetBusy ? streetCurrentStep() + '…' : 'Could not finish reading'"></div>
+        <p class="street-hint" :if="streetBusy">Usually 5–15 seconds — keep this page open.</p>
+        <ol class="street-steps">
+          <li :each="s in streetSteps" class="street-step" :class="'street-step--' + streetStepState(s.i)">
+            <span class="street-step-icon">
+              <span class="spinner spinner--sm" :if="streetStepState(s.i) === 'run'"></span>
+              <span :if="streetStepState(s.i) === 'done'">✓</span>
+              <span :if="streetStepState(s.i) === 'fail'">✖</span>
+              <span :if="streetStepState(s.i) === 'wait'">·</span>
+            </span>
+            <span :text="s.label"></span>
+          </li>
+        </ol>
+        <div class="street-error" :if="!streetBusy && streetError" :text="streetError"></div>
+        <div class="street-progress-actions" :if="!streetBusy">
+          <button class="btn btn-sm btn-outline-dark" :onclick="closeStreetSteps()">Change my notes</button>
+          <button class="btn btn-sm btn-primary" :onclick="readStreet()">Try again</button>
+        </div>
+      </div>
+
+      <div :if="streetSteps.length === 0">
+
       <p class="street-intro">Turn the notes you typed in WhatsApp into a session. You check every line before anything is sent.</p>
 
       <div class="chip-row">
@@ -607,8 +631,9 @@
       <div class="street-error" :if="streetError" :text="streetError"></div>
 
       <button class="btn btn-primary btn-submit" :onclick="readStreet()"
-              :disabled="streetBusy || !streetCanRead()"
-              :text="streetBusy ? streetProgress : 'Read my notes'"></button>
+              :disabled="streetBusy || !streetCanRead()">Read my notes</button>
+
+      </div>
 
     </section>
 
@@ -711,8 +736,10 @@
       </div>
 
       <button class="btn btn-primary btn-submit" :if="!streetReplaceAsk" :onclick="submitStreet()"
-              :disabled="submitting || streetBlocked() > 0 || streetBooks() === 0"
-              :text="submitting ? 'Submitting…' : 'Submit ' + streetBooks() + (streetBooks() === 1 ? ' book' : ' books')"></button>
+              :disabled="submitting || streetBlocked() > 0 || streetBooks() === 0">
+        <span class="spinner spinner--sm spinner--light" :if="submitting"></span>
+        <span :text="submitting ? 'Submitting…' : 'Submit ' + streetBooks() + (streetBooks() === 1 ? ' book' : ' books')"></span>
+      </button>
 
     </section>
 
@@ -818,6 +845,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=20261029"></script>
+  <script type="module" src="js/app.js?v=20261030"></script>
 </body>
 </html>

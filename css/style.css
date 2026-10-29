@@ -1902,6 +1902,55 @@ body {
 .street-total-books { font-weight: 700; margin-bottom: var(--s-sm); }
 .street-total .field-label { margin-top: var(--s-sm); }
 
+.spinner {
+  width: 2.5rem;
+  height: 2.5rem;
+  flex-shrink: 0;
+  border: 3px solid var(--c-border);
+  border-top-color: var(--c-accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+.spinner--sm { width: 1rem; height: 1rem; border-width: 2px; }
+.spinner--light { border-color: rgba(255,255,255,.35); border-top-color: var(--c-white); }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation: skelPulse 1.2s ease-in-out infinite; }
+}
+
+.street-progress {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-sm);
+  text-align: center;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  padding: var(--s-lg) var(--s-md);
+}
+.street-progress-title { font-size: var(--f-lg); font-weight: 700; }
+.street-progress .street-hint { margin-bottom: 0; }
+.street-steps {
+  list-style: none;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: var(--s-sm) 0 0;
+  padding: var(--s-md) 0 0;
+  border-top: 1px solid var(--c-hairline);
+  text-align: left;
+}
+.street-step { display: flex; align-items: center; gap: 10px; font-size: var(--f-sm); }
+.street-step--wait { color: var(--c-disabled); }
+.street-step--run  { font-weight: 600; }
+.street-step--done .street-step-icon { color: var(--c-ok); }
+.street-step--fail { color: var(--c-err); font-weight: 600; }
+.street-step-icon { width: 1rem; display: inline-flex; justify-content: center; font-weight: 700; }
+.street-progress .street-error { align-self: stretch; margin: var(--s-sm) 0 0; text-align: left; }
+.street-progress-actions { display: flex; gap: var(--s-sm); margin-top: var(--s-sm); }
+
 .street-picker { max-height: 80vh; display: flex; flex-direction: column; gap: var(--s-sm); }
 .street-picker-list { overflow-y: auto; }
 .street-picker-row { width: 100%; text-align: left; font-family: inherit; cursor: pointer; }
