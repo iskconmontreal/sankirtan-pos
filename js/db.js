@@ -5,8 +5,8 @@
    show the login step (auth keys are cleared, the offline queue is NOT).
 */
 
-import { CONFIG } from './config.js?v=20261028';
-import { auth } from './auth.js?v=20261028';
+import { CONFIG } from './config.js?v=20261029';
+import { auth } from './auth.js?v=20261029';
 
 function _base() {
   return CONFIG.GOLOKA_URL.replace(/\/$/, '');
@@ -147,26 +147,26 @@ export const DB = {
     return resp.json();
   },
 
-  // ── Street tally ──────────────────────────────────────
+  // ── Street notes ──────────────────────────────────────
   // One screenshot per call: keeps uploads small and gives per-screenshot progress.
-  async tallyOcr(file) {
+  async streetOcr(file) {
     const body = new FormData();
     body.append('image', file);
-    const resp = await _request('/api/sankirtan/tally/ocr', { method: 'POST', body });
+    const resp = await _request('/api/sankirtan/street/ocr', { method: 'POST', body });
     return resp.json();
   },
 
   // { text } or { pages: [[line, ...], ...] } → { lines } for the review screen.
-  async tallyParse(input) {
-    const resp = await _request('/api/sankirtan/tally/parse', {
+  async streetParse(input) {
+    const resp = await _request('/api/sankirtan/street/parse', {
       method: 'POST',
       body: JSON.stringify(input),
     });
     return resp.json();
   },
 
-  async tallyLearn(examples) {
-    const resp = await _request('/api/sankirtan/tally/learn', {
+  async streetLearn(examples) {
+    const resp = await _request('/api/sankirtan/street/learn', {
       method: 'POST',
       body: JSON.stringify({ examples }),
     });

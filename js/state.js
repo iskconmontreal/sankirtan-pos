@@ -1,24 +1,24 @@
 /* Sankirtan POS — Reactive State (Sprae)
    Multi-step wizard: login → landing → books → collection → confirm → leaderboard
-   Street tally (landing → tally → tally-review → confirm) fills the same cart
+   Street notes (landing → street → street-review → confirm) fills the same cart
    from WhatsApp notes and submits through the same submitSession.
    The logged-in user is the distributor; sessions are attributed server-side.
 */
 
-import sprae from './vendor/sprae.js?v=20261028';
-import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261028';
-import { Catalog } from './catalog.js?v=20261028';
-import { Sessions } from './sessions.js?v=20261028';
-import { DB } from './db.js?v=20261028';
-import { auth } from './auth.js?v=20261028';
-import { Tally, catalogBook } from './tally.js?v=20261028';
+import sprae from './vendor/sprae.js?v=20261029';
+import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261029';
+import { Catalog } from './catalog.js?v=20261029';
+import { Sessions } from './sessions.js?v=20261029';
+import { DB } from './db.js?v=20261029';
+import { auth } from './auth.js?v=20261029';
+import { Street, catalogBook } from './street.js?v=20261029';
 
 // ── Module-level non-reactive ──────────────────────────────
 let _toastTimer       = null;
 let _confirmTimer     = null;
 // Screenshots and their OCR results stay out of reactive state: files and
 // line boxes are only needed to draw crops.
-let _tallyFiles       = [];
+let _streetFiles       = [];
 
 // ── Helpers ────────────────────────────────────────────────
 function _todayLabel() {
@@ -224,24 +224,24 @@ export const state = sprae(document.body, {
   repushing:     false,
   repushStatus:  '',
 
-  // Street tally
-  tallyMode:        'text',
-  tallyText:        '',
-  tallyFileCount:   0,
-  tallyBusy:        false,
-  tallyProgress:    '',
-  tallyError:       '',
-  tallyRows:        [],
-  tallyCash:        '',
-  tallyCard:        '',
-  tallyOther:       '',
-  tallyMoneyEdited: false,
-  tallyNote:        '',
-  tallyOffOpen:     false,
-  tallyReplaceAsk:  false,
-  tallyPickerFor:   null,   // { row, key } of the book being chosen
-  tallyPickerQuery: '',
-  tallyPickerResults: [],
+  // Street notes
+  streetMode:        'text',
+  streetText:        '',
+  streetFileCount:   0,
+  streetBusy:        false,
+  streetProgress:    '',
+  streetError:       '',
+  streetRows:        [],
+  streetCash:        '',
+  streetCard:        '',
+  streetOther:       '',
+  streetMoneyEdited: false,
+  streetNote:        '',
+  streetOffOpen:     false,
+  streetReplaceAsk:  false,
+  streetPickerFor:   null,   // { row, key } of the book being chosen
+  streetPickerQuery: '',
+  streetPickerResults: [],
 
   // UI
   isOffline:    false,
@@ -269,22 +269,22 @@ export const state = sprae(document.body, {
       collection:  'books',
       confirm:     'landing',
       leaderboard: 'landing',
-      tally:          'landing',
-      'tally-review': 'tally',
+      street:          'landing',
+      'street-review': 'street',
     };
     this.goto(backMap[this.step] || 'landing');
   },
 
   headerTitle() {
     return { books: 'Books distributed', collection: 'Collection', leaderboard: 'Leaderboard',
-      tally: 'Street tally', 'tally-review': 'Check your tally' }[this.step]
+      street: 'Street notes', 'street-review': 'Check your notes' }[this.step]
       || 'Sankirtan POS';
   },
 
   headerSub() {
     if (this.step === 'books')      return this.userName;
     if (this.step === 'collection') return `${this.userName} · ${this.totalBooks} ${this.totalBooks === 1 ? 'book' : 'books'} · ${this.totalPoints} pts`;
-    if (this.step === 'tally' || this.step === 'tally-review') return this.userName;
+    if (this.step === 'street' || this.step === 'street-review') return this.userName;
     return 'ISKCON Montréal';
   },
 
@@ -1338,198 +1338,198 @@ export const state = sprae(document.body, {
     this.repushing = false;
   },
 
-  // ── Street tally ───────────────────────────────────────
+  // ── Street notes ────────────────────────────────────────
   // Fast street distribution is noted in WhatsApp; goloka reads the notes
   // (pasted text, or screenshots through OCR) and the devotee checks every line
   // before one normal session is submitted.
 
-  openTally() {
-    _tallyFiles = [];
-    this.tallyText      = '';
-    this.tallyFileCount = 0;
-    this.tallyError     = '';
-    this.tallyRows      = [];
-    this.goto('tally');
+  openStreet() {
+    _streetFiles = [];
+    this.streetText      = '';
+    this.streetFileCount = 0;
+    this.streetError     = '';
+    this.streetRows      = [];
+    this.goto('street');
     if (Catalog.books.length === 0) this._loadBooks();
   },
 
-  setTallyMode(mode) {
-    this.tallyMode  = mode;
-    this.tallyError = '';
+  setStreetMode(mode) {
+    this.streetMode  = mode;
+    this.streetError = '';
   },
 
-  onTallyText(e) {
-    this.tallyText = e.target.value;
+  onStreetText(e) {
+    this.streetText = e.target.value;
   },
 
   // Screenshots are named and timed in the order they were taken, which is
   // the order the chat was scrolled.
-  onTallyFiles(e) {
-    _tallyFiles = [...e.target.files].sort((a, b) =>
+  onStreetFiles(e) {
+    _streetFiles = [...e.target.files].sort((a, b) =>
       (a.lastModified - b.lastModified) || a.name.localeCompare(b.name, undefined, { numeric: true }));
-    this.tallyFileCount = _tallyFiles.length;
-    this.tallyError = '';
+    this.streetFileCount = _streetFiles.length;
+    this.streetError = '';
   },
 
-  tallyCanRead() {
-    return this.tallyMode === 'text' ? this.tallyText.trim() !== '' : this.tallyFileCount > 0;
+  streetCanRead() {
+    return this.streetMode === 'text' ? this.streetText.trim() !== '' : this.streetFileCount > 0;
   },
 
-  async readTally() {
-    if (this.tallyBusy || !this.tallyCanRead()) return;
+  async readStreet() {
+    if (this.streetBusy || !this.streetCanRead()) return;
     if (!navigator.onLine) {
-      this.tallyError = 'Reading the notes needs internet. Your WhatsApp messages stay where they are — try again once online.';
+      this.streetError = 'Reading the notes needs internet. Your WhatsApp messages stay where they are — try again once online.';
       return;
     }
-    this.tallyBusy  = true;
-    this.tallyError = '';
+    this.streetBusy  = true;
+    this.streetError = '';
     try {
       if (Catalog.books.length === 0) await this._loadBooks();
       let parsed, crops = null;
-      if (this.tallyMode === 'text') {
-        this.tallyProgress = 'Understanding your notes…';
-        parsed = await DB.tallyParse({ text: this.tallyText });
+      if (this.streetMode === 'text') {
+        this.streetProgress = 'Understanding your notes…';
+        parsed = await DB.streetParse({ text: this.streetText });
       } else {
         const pages = [];
-        for (let i = 0; i < _tallyFiles.length; i++) {
-          this.tallyProgress = `Reading screenshot ${i + 1} of ${_tallyFiles.length}…`;
-          pages.push(await DB.tallyOcr(_tallyFiles[i]));
+        for (let i = 0; i < _streetFiles.length; i++) {
+          this.streetProgress = `Reading screenshot ${i + 1} of ${_streetFiles.length}…`;
+          pages.push(await DB.streetOcr(_streetFiles[i]));
         }
-        this.tallyProgress = 'Understanding your notes…';
-        parsed = await DB.tallyParse({ pages: pages.map(p => p.lines.map(l => l.text)) });
-        crops = await Tally.crops(_tallyFiles, pages, parsed.lines);
+        this.streetProgress = 'Understanding your notes…';
+        parsed = await DB.streetParse({ pages: pages.map(p => p.lines.map(l => l.text)) });
+        crops = await Street.crops(_streetFiles, pages, parsed.lines);
       }
-      this.tallyRows        = Tally.toRows(parsed.lines, crops);
-      this.tallyMoneyEdited = false;
-      this.tallyOffOpen     = false;
-      this.tallyReplaceAsk  = false;
-      this.tallyNote        = Tally.notes(this.tallyRows);
-      this._refreshTallyMoney();
-      this.goto('tally-review');
+      this.streetRows        = Street.toRows(parsed.lines, crops);
+      this.streetMoneyEdited = false;
+      this.streetOffOpen     = false;
+      this.streetReplaceAsk  = false;
+      this.streetNote        = Street.notes(this.streetRows);
+      this._refreshStreetMoney();
+      this.goto('street-review');
     } catch (err) {
       if (err.authExpired) { this._showLogin(); return; }
-      this.tallyError = err.message || 'Could not read the notes.';
+      this.streetError = err.message || 'Could not read the notes.';
     } finally {
-      this.tallyBusy     = false;
-      this.tallyProgress = '';
+      this.streetBusy     = false;
+      this.streetProgress = '';
     }
   },
 
-  _refreshTallyMoney() {
-    if (this.tallyMoneyEdited) return;
-    const m = Tally.money(this.tallyRows);
+  _refreshStreetMoney() {
+    if (this.streetMoneyEdited) return;
+    const m = Street.money(this.streetRows);
     const fmt = c => (c ? (c / 100).toFixed(2) : '');
-    this.tallyCash  = fmt(m.Cash);
-    this.tallyCard  = fmt(m.Card);
-    this.tallyOther = fmt(m.Other);
+    this.streetCash  = fmt(m.Cash);
+    this.streetCard  = fmt(m.Card);
+    this.streetOther = fmt(m.Other);
   },
 
   // Rows are replaced, never mutated in place, so Sprae re-renders the card.
   // A JSON copy: structuredClone can't copy Sprae's reactive proxies.
-  _patchTallyRow(id, fn) {
-    this.tallyRows = this.tallyRows.map(r => (r.id === id ? fn(JSON.parse(JSON.stringify(r))) : r));
-    this._refreshTallyMoney();
+  _patchStreetRow(id, fn) {
+    this.streetRows = this.streetRows.map(r => (r.id === id ? fn(JSON.parse(JSON.stringify(r))) : r));
+    this._refreshStreetMoney();
   },
 
-  _patchTallyBook(rowId, key, fn) {
-    this._patchTallyRow(rowId, r => {
+  _patchStreetBook(rowId, key, fn) {
+    this._patchStreetRow(rowId, r => {
       r.books = r.books.map(b => (b.key === key ? fn(b) : b));
       return r;
     });
   },
 
-  tallyCounted() { return this.tallyRows.filter(r => Tally.state(r) !== 'off'); },
-  tallyOff()     { return this.tallyRows.filter(r => Tally.state(r) === 'off'); },
-  tallyCount(state) { return this.tallyRows.filter(r => Tally.state(r) === state).length; },
-  tallyBlocked() { return this.tallyRows.filter(r => Tally.problem(r)).length; },
-  tallyBooks()   { return Tally.bookCount(this.tallyRows); },
-  tallyState(row) { return Tally.state(row); },
-  tallyLabel(row) { return Tally.label(row); },
+  streetCounted() { return this.streetRows.filter(r => Street.state(r) !== 'off'); },
+  streetOff()     { return this.streetRows.filter(r => Street.state(r) === 'off'); },
+  streetCount(state) { return this.streetRows.filter(r => Street.state(r) === state).length; },
+  streetBlocked() { return this.streetRows.filter(r => Street.problem(r)).length; },
+  streetBooks()   { return Street.bookCount(this.streetRows); },
+  streetState(row) { return Street.state(row); },
+  streetLabel(row) { return Street.label(row); },
 
-  tallyMoneyText(row) {
+  streetMoneyText(row) {
     const parts = row.payments.map(p => `$${(p.amount_cents / 100).toFixed(2)} ${p.method}`);
     return parts.length ? parts.join(' · ') : 'No money';
   },
 
-  tallyTitle(b)  { return catalogBook(b.bookId)?.title || ''; },
-  tallyCover(b)  { return Tally.coverKey(catalogBook(b.bookId)); },
-  tallyLangOn(b, lang) {
+  streetTitle(b)  { return catalogBook(b.bookId)?.title || ''; },
+  streetCover(b)  { return Street.coverKey(catalogBook(b.bookId)); },
+  streetLangOn(b, lang) {
     return (!b.languageOpen || b.langPicked) && catalogBook(b.bookId)?.language === lang;
   },
-  tallyLanguages(b) { return Tally.languages(b); },
-  tallyCovers(b)    { return Tally.covers(b); },
-  tallyCoverPill(k) { return Tally.coverPill(k); },
+  streetLanguages(b) { return Street.languages(b); },
+  streetCovers(b)    { return Street.covers(b); },
+  streetCoverPill(k) { return Street.coverPill(k); },
 
-  pickTallyLanguage(row, b, lang) {
-    this._patchTallyBook(row.id, b.key, x => ({ ...x, bookId: Tally.withLanguage(x, lang), langPicked: true }));
+  pickStreetLanguage(row, b, lang) {
+    this._patchStreetBook(row.id, b.key, x => ({ ...x, bookId: Street.withLanguage(x, lang), langPicked: true }));
   },
 
-  pickTallyCover(row, b, key) {
-    this._patchTallyBook(row.id, b.key, x => ({ ...x, bookId: Tally.withCover(x, key) }));
+  pickStreetCover(row, b, key) {
+    this._patchStreetBook(row.id, b.key, x => ({ ...x, bookId: Street.withCover(x, key) }));
   },
 
-  tallyQty(row, b, delta) {
-    this._patchTallyBook(row.id, b.key, x => ({ ...x, qty: Math.max(1, x.qty + delta) }));
+  streetQty(row, b, delta) {
+    this._patchStreetBook(row.id, b.key, x => ({ ...x, qty: Math.max(1, x.qty + delta) }));
   },
 
-  toggleTallyCounted(row) {
-    this._patchTallyRow(row.id, r => ({ ...r, counted: !r.counted }));
-    this.tallyNote = Tally.notes(this.tallyRows);
+  toggleStreetCounted(row) {
+    this._patchStreetRow(row.id, r => ({ ...r, counted: !r.counted }));
+    this.streetNote = Street.notes(this.streetRows);
   },
 
-  toggleTallyOff() { this.tallyOffOpen = !this.tallyOffOpen; },
-  cancelTallyReplace() { this.tallyReplaceAsk = false; },
+  toggleStreetOff() { this.streetOffOpen = !this.streetOffOpen; },
+  cancelStreetReplace() { this.streetReplaceAsk = false; },
 
-  onTallyMoney(e, method) {
-    this['tally' + method] = e.target.value;
-    this.tallyMoneyEdited  = true;
+  onStreetMoney(e, method) {
+    this['street' + method] = e.target.value;
+    this.streetMoneyEdited  = true;
   },
 
-  onTallyNote(e) { this.tallyNote = e.target.value; },
+  onStreetNote(e) { this.streetNote = e.target.value; },
 
-  openTallyPicker(row, b) {
-    this.tallyPickerFor     = { row: row.id, key: b.key };
-    this.tallyPickerQuery   = b.written || '';
-    this.tallyPickerResults = Catalog.search(this.tallyPickerQuery);
+  openStreetPicker(row, b) {
+    this.streetPickerFor     = { row: row.id, key: b.key };
+    this.streetPickerQuery   = b.written || '';
+    this.streetPickerResults = Catalog.search(this.streetPickerQuery);
   },
 
-  onTallyPickerInput(e) {
-    this.tallyPickerQuery   = e.target.value;
-    this.tallyPickerResults = Catalog.search(this.tallyPickerQuery);
+  onStreetPickerInput(e) {
+    this.streetPickerQuery   = e.target.value;
+    this.streetPickerResults = Catalog.search(this.streetPickerQuery);
   },
 
-  closeTallyPicker() { this.tallyPickerFor = null; },
+  closeStreetPicker() { this.streetPickerFor = null; },
 
   // Choosing a book by hand answers the language question too.
-  chooseTallyBook(book) {
-    const { row, key } = this.tallyPickerFor;
-    this._patchTallyBook(row, key, x => ({
+  chooseStreetBook(book) {
+    const { row, key } = this.streetPickerFor;
+    this._patchStreetBook(row, key, x => ({
       ...x, bookId: book.id, langPicked: true,
       alternatives: x.alternatives.filter(id => id !== book.id),
     }));
-    this.tallyPickerFor = null;
+    this.streetPickerFor = null;
   },
 
   // The cart is loaded from the reviewed rows and sent by the normal
   // submitSession, so offline queueing, idempotency and the archive all apply.
-  async submitTally() {
+  async submitStreet() {
     if (this.submitting) return;
-    if (this.tallyBlocked() > 0) {
+    if (this.streetBlocked() > 0) {
       this._showToast('Fix the lines marked ✖ and pick the missing languages first.');
       return;
     }
-    if (Tally.bookCount(this.tallyRows) === 0) {
+    if (Street.bookCount(this.streetRows) === 0) {
       this._showToast('Nothing to submit — count at least one book.');
       return;
     }
     const openCount = Sessions.getTotalBooks() > 0 && !Sessions.hasRecordOf(Sessions.getIdempotencyKey());
-    if (openCount && !this.tallyReplaceAsk) {
-      this.tallyReplaceAsk = true;
+    if (openCount && !this.streetReplaceAsk) {
+      this.streetReplaceAsk = true;
       return;
     }
-    this.tallyReplaceAsk = false;
+    this.streetReplaceAsk = false;
 
-    const rows = this.tallyRows;
+    const rows = this.streetRows;
     Sessions.clear();
     for (const r of rows) {
       if (!r.counted) continue;
@@ -1538,12 +1538,12 @@ export const state = sprae(document.body, {
         Sessions.setQty(book.id, Sessions.getQty(book.id) + b.qty, book);
       }
     }
-    this.methodDollars   = { ..._emptyMethodDollars(), Cash: this.tallyCash, Card: this.tallyCard, Other: this.tallyOther };
+    this.methodDollars   = { ..._emptyMethodDollars(), Cash: this.streetCash, Card: this.streetCard, Other: this.streetOther };
     this.splitOpen       = true;
     this.allMethodsOpen  = true;
     this.totalDollars    = '';
     this.sessionLocation = '';
-    this.sessionNote     = this.tallyNote.trim();
+    this.sessionNote     = this.streetNote.trim();
     this._syncCollected();
     this._syncTotals();
     this._saveDraft();
@@ -1551,14 +1551,14 @@ export const state = sprae(document.body, {
     await this.submitSession();
 
     if (this.step === 'confirm') {
-      const examples = Tally.learnExamples(rows);
-      if (examples.length) DB.tallyLearn(examples).catch(err => console.warn('[tally] learn failed:', err.message));
-    } else if (this.step === 'tally-review') {
+      const examples = Street.learnExamples(rows);
+      if (examples.length) DB.streetLearn(examples).catch(err => console.warn('[street] learn failed:', err.message));
+    } else if (this.step === 'street-review') {
       // Not sent but kept safe in the pending queue, like any failed submit.
       this.goto('landing');
     }
-    this.tallyRows = [];
-    _tallyFiles = [];
+    this.streetRows = [];
+    _streetFiles = [];
   },
 
   // ── Toast ──────────────────────────────────────────────

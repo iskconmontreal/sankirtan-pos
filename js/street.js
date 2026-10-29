@@ -1,11 +1,11 @@
-/* Sankirtan POS — Street tally helpers
+/* Sankirtan POS — Street notes helpers
    Turns goloka's parsed lines into review rows, switches a row between the
    editions Claude listed (language, Soft/Hard), draws the "You wrote" crops
    from the screenshots, and derives the totals and what to learn on submit.
 */
 
-import { Catalog } from './catalog.js?v=20261028';
-import { COVER_PILLS } from './config.js?v=20261028';
+import { Catalog } from './catalog.js?v=20261029';
+import { COVER_PILLS } from './config.js?v=20261029';
 
 let _seq = 0;
 
@@ -23,7 +23,7 @@ function _editions(b) {
   return ids.map(catalogBook).filter(Boolean);
 }
 
-export const Tally = {
+export const Street = {
   // API lines → review rows. Problems first so the devotee starts with them;
   // the order is fixed here and not re-sorted while they fix things.
   toRows(apiLines, crops) {
@@ -72,18 +72,18 @@ export const Tally = {
     if (row.serverStatus === 'not_counted' && !row.counted) return 'off';
     if (row.duplicate === 'maybe' && !row.counted) return 'check';
     if (!row.counted) return 'off';
-    const p = Tally.problem(row);
+    const p = Street.problem(row);
     if (p.startsWith('Book')) return 'fix';
     if (p || row.books.length === 0) return 'check';
     return 'ready';
   },
 
   label(row) {
-    const s = Tally.state(row);
+    const s = Street.state(row);
     if (s === 'off')   return 'Not counted — ' + (row.reason || 'you left it out');
-    if (s === 'fix')   return '✖ To fix — ' + Tally.problem(row);
+    if (s === 'fix')   return '✖ To fix — ' + Street.problem(row);
     if (row.duplicate === 'maybe' && !row.counted) return '⚠ To check — maybe the same message as on another screenshot';
-    if (s === 'check') return '⚠ To check — ' + (Tally.problem(row) || 'money with no book');
+    if (s === 'check') return '⚠ To check — ' + (Street.problem(row) || 'money with no book');
     const learned = row.books.length > 0 && row.books.every(b => b.learned && b.bookId === b.origBookId);
     return learned ? '✔ Ready — learned from earlier' : '✔ Ready';
   },
