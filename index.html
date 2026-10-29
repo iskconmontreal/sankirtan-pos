@@ -7,8 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Sankirtan POS — ISKCON Montréal</title>
-  <link rel="stylesheet" href="css/tokens.css?v=20261025">
-  <link rel="stylesheet" href="css/style.css?v=20261025">
+  <link rel="stylesheet" href="css/tokens.css?v=20261028">
+  <link rel="stylesheet" href="css/style.css?v=20261028">
 </head>
 <body>
 
@@ -133,6 +133,10 @@
         </div>
 
         <button class="btn btn-start" :onclick="startSession()" :text="startLabel()"></button>
+        <button class="btn-tally" :onclick="openTally()">
+          <strong>Street tally</strong>
+          <span>Import your WhatsApp notes — paste or screenshots</span>
+        </button>
 
         <!-- Own standing. Zeroes until the two GETs land, or offline. -->
         <div class="stat-row">
@@ -573,6 +577,145 @@
 
     </section>
 
+    <!-- ───────────── STEP: STREET TALLY (input) ───────────── -->
+    <section class="step-section" :if="step === 'tally'">
+
+      <p class="tally-intro">Turn the notes you typed in WhatsApp into a session. You check every line before anything is sent.</p>
+
+      <div class="chip-row">
+        <button class="chip" :class="tallyMode === 'text' ? 'chip--dark' : ''" :onclick="setTallyMode('text')">Paste text</button>
+        <button class="chip" :class="tallyMode === 'shots' ? 'chip--dark' : ''" :onclick="setTallyMode('shots')">Screenshots</button>
+      </div>
+
+      <div class="collection-block" :if="tallyMode === 'text'">
+        <label class="field-label">Your notes</label>
+        <p class="tally-hint">In WhatsApp, select your messages, copy, and paste them here.</p>
+        <textarea class="text-input tally-textarea" rows="10"
+                  placeholder="Ssr esp 5cash&#10;Pqpa 3 card&#10;SSR 10&#10;cash"
+                  :value="tallyText" :oninput="onTallyText"></textarea>
+      </div>
+
+      <div class="collection-block" :if="tallyMode === 'shots'">
+        <label class="field-label">Screenshots</label>
+        <p class="tally-hint">Screenshots of the chat, not photos of a screen. Pick them all at once.</p>
+        <label class="btn btn-outline-dark btn-block tally-file">
+          <input type="file" accept="image/png,image/jpeg" multiple :onchange="onTallyFiles">
+          <span :text="tallyFileCount ? tallyFileCount + (tallyFileCount === 1 ? ' screenshot' : ' screenshots') + ' chosen · change' : 'Choose screenshots'"></span>
+        </label>
+      </div>
+
+      <div class="tally-error" :if="tallyError" :text="tallyError"></div>
+
+      <button class="btn btn-primary btn-submit" :onclick="readTally()"
+              :disabled="tallyBusy || !tallyCanRead()"
+              :text="tallyBusy ? tallyProgress : 'Read my notes'"></button>
+
+    </section>
+
+    <!-- ───────────── STEP: STREET TALLY (review) ───────────── -->
+    <section class="step-section" :if="step === 'tally-review'">
+
+      <div class="tally-counts">
+        <span class="tally-count tally-count--ready" :text="'✔ ' + tallyCount('ready') + ' ready'"></span>
+        <span class="tally-count tally-count--check" :text="'⚠ ' + tallyCount('check') + ' to check'"></span>
+        <span class="tally-count tally-count--fix" :text="'✖ ' + tallyCount('fix') + ' to fix'"></span>
+      </div>
+
+      <div :each="row in tallyCounted()" class="tally-card" :class="'tally-card--' + tallyState(row)">
+        <div class="tally-status" :text="tallyLabel(row)"></div>
+
+        <div class="tally-label">You wrote</div>
+        <div class="tally-crops" :if="row.crops.length">
+          <img :each="src in row.crops" class="tally-crop" :src="src" alt="">
+        </div>
+        <div class="tally-written" :if="!row.crops.length" :text="row.written.join('  +  ')"></div>
+        <p class="tally-merge" :if="row.mergeNote" :text="row.mergeNote"></p>
+
+        <div class="tally-label">Understood</div>
+        <div :each="b in row.books" class="tally-book">
+          <div class="book-line" :if="b.bookId && tallyTitle(b)">
+            <span class="book-title" :text="tallyTitle(b)"></span>
+            <span class="cover-pill" :if="tallyCoverPill(tallyCover(b))"
+                  :class="coverPillClass(tallyCover(b))" :text="tallyCoverPill(tallyCover(b))"></span>
+          </div>
+          <button class="btn btn-sm btn-outline-dark" :if="!b.bookId || !tallyTitle(b)"
+                  :onclick="openTallyPicker(row, b)">Choose the book…</button>
+
+          <div class="tally-pills" :if="tallyTitle(b) && tallyLanguages(b).length > 1">
+            <button class="lang-pill" :each="lang in tallyLanguages(b)"
+                    :class="tallyLangOn(b, lang) ? 'lang-pill--on' : ''"
+                    :onclick="pickTallyLanguage(row, b, lang)" :text="langLabel(lang)"></button>
+          </div>
+          <div class="tally-pills" :if="tallyTitle(b) && tallyCovers(b).length > 1">
+            <button class="chip" :each="k in tallyCovers(b)"
+                    :class="tallyCover(b) === k ? 'chip--dark' : ''"
+                    :onclick="pickTallyCover(row, b, k)" :text="k === 'H' ? 'Hard' : 'Soft'"></button>
+          </div>
+
+          <div class="tally-book-foot">
+            <div class="qty-controls">
+              <button class="qty-btn qty-btn--minus" :onclick="tallyQty(row, b, -1)" aria-label="Remove one">−</button>
+              <span class="qty-input tally-qty" :text="b.qty"></span>
+              <button class="qty-btn qty-btn--plus" :onclick="tallyQty(row, b, 1)" aria-label="Add one">+</button>
+            </div>
+            <button class="link-btn link-btn--sm" :if="tallyTitle(b)" :onclick="openTallyPicker(row, b)">Change book</button>
+          </div>
+        </div>
+
+        <div class="tally-money" :text="tallyMoneyText(row)"></div>
+        <div class="tally-other" :if="row.otherNote" :text="'Other: ' + row.otherNote"></div>
+
+        <button class="link-btn link-btn--sm" :if="row.duplicate === 'maybe' && !row.counted"
+                :onclick="toggleTallyCounted(row)">It's a different sale — count it</button>
+        <button class="link-btn link-btn--sm link-btn--dim" :if="row.counted"
+                :onclick="toggleTallyCounted(row)">Don't count this</button>
+      </div>
+
+      <div class="tally-off" :if="tallyOff().length > 0">
+        <button class="link-btn link-btn--sm link-btn--dim" :onclick="toggleTallyOff()"
+                :text="(tallyOffOpen ? '▾ ' : '▸ ') + 'Not counted (' + tallyOff().length + ')'"></button>
+        <div :if="tallyOffOpen">
+          <div :each="row in tallyOff()" class="tally-off-row">
+            <span class="tally-written" :text="row.written.join('  +  ')"></span>
+            <span class="tally-off-reason" :text="row.reason || 'You left it out'"></span>
+            <button class="link-btn link-btn--sm" :if="row.books.length || row.payments.length"
+                    :onclick="toggleTallyCounted(row)">Count it</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="summary-card tally-total">
+        <div class="tally-total-books" :text="tallyBooks() + (tallyBooks() === 1 ? ' book' : ' books') + ' · ' + todayLabel"></div>
+        <div class="method-row" :each="m in ['Cash', 'Card', 'Other']">
+          <span class="method-label" :text="m"></span>
+          <div class="actual-input-wrapper method-input-wrap">
+            <span class="currency-prefix">$</span>
+            <input class="actual-input" type="text" inputmode="decimal" placeholder="0.00"
+                   onfocus="this.select()"
+                   :value="m === 'Cash' ? tallyCash : m === 'Card' ? tallyCard : tallyOther"
+                   :oninput="e => onTallyMoney(e, m)">
+          </div>
+        </div>
+        <label class="field-label">Note <span class="optional-tag">foreign money, gifts</span></label>
+        <textarea class="text-input note-input" rows="1" placeholder="e.g. 3 EUR, 1 cap"
+                  :value="tallyNote" :oninput="onTallyNote"></textarea>
+      </div>
+
+      <div class="tally-error" :if="tallyBlocked() > 0"
+           :text="tallyBlocked() + (tallyBlocked() === 1 ? ' line needs' : ' lines need') + ' your answer before submitting.'"></div>
+
+      <div class="confirm-row confirm-row--block" :if="tallyReplaceAsk">
+        <span class="confirm-text">This replaces the count you had started. Continue?</span>
+        <button class="btn btn-sm btn-outline-dark" :onclick="cancelTallyReplace()">No</button>
+        <button class="btn btn-sm btn-danger" :onclick="submitTally()">Yes, replace</button>
+      </div>
+
+      <button class="btn btn-primary btn-submit" :if="!tallyReplaceAsk" :onclick="submitTally()"
+              :disabled="submitting || tallyBlocked() > 0 || tallyBooks() === 0"
+              :text="submitting ? 'Submitting…' : 'Submit ' + tallyBooks() + (tallyBooks() === 1 ? ' book' : ' books')"></button>
+
+    </section>
+
   </main>
 
   <!-- ═══════════════════ BBT % EXPLAINER ═══════════════════ -->
@@ -629,6 +772,29 @@
     </div>
   </div>
 
+  <!-- ═══════════════════ TALLY BOOK PICKER ═══════════════════ -->
+  <div class="sheet-backdrop" :if="tallyPickerFor" :onclick="closeTallyPicker()"></div>
+  <div class="sheet tally-picker" :if="tallyPickerFor" role="dialog" aria-label="Choose the book">
+    <div class="sheet-head">
+      <span class="sheet-title">Choose the book</span>
+      <button class="sheet-close" :onclick="closeTallyPicker()" aria-label="Close">✕</button>
+    </div>
+    <input class="text-input" type="search" placeholder="Search all languages…"
+           :value="tallyPickerQuery" :oninput="onTallyPickerInput">
+    <div class="tally-picker-list">
+      <p class="empty-msg" :if="tallyPickerResults.length === 0">No title matches — try fewer letters.</p>
+      <button class="book-row tally-picker-row" :each="book in tallyPickerResults" :onclick="chooseTallyBook(book)">
+        <span class="book-info">
+          <span class="book-line">
+            <span class="book-title" :text="book.title"></span>
+            <span class="cover-pill" :if="book.coverPill" :class="coverPillClass(book.coverKey)" :text="book.coverPill"></span>
+          </span>
+          <span class="book-meta"><span class="book-lang" :text="langLabel(book.language)"></span></span>
+        </span>
+      </button>
+    </div>
+  </div>
+
   <!-- ═══════════════════ LANGUAGE SHEET ═══════════════════ -->
   <div class="sheet-backdrop" :if="langSheetOpen" :onclick="closeLangSheet()"></div>
   <div class="sheet" :if="langSheetOpen" role="dialog" aria-label="Choose language">
@@ -652,6 +818,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=20261025"></script>
+  <script type="module" src="js/app.js?v=20261028"></script>
 </body>
 </html>

@@ -1804,6 +1804,109 @@ body {
 }
 
 /* ════════════════════════════════════════
+   STREET TALLY
+   ════════════════════════════════════════ */
+.btn-tally {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 14px 18px;
+  border-radius: 18px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  color: var(--c-text);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--transition);
+}
+.btn-tally:hover { border-color: var(--c-accent); }
+.btn-tally strong { font-size: var(--f-md); color: var(--c-sankirtan-strong); }
+.btn-tally span { font-size: var(--f-sm); color: var(--c-text-dim); }
+
+.tally-intro { color: var(--c-text-dim); font-size: var(--f-sm); margin-bottom: var(--s-md); }
+.tally-intro + .chip-row { margin-bottom: var(--s-lg); }
+.tally-hint { color: var(--c-text-dim); font-size: var(--f-sm); margin-bottom: var(--s-sm); }
+.tally-textarea { min-height: 12rem; resize: vertical; line-height: 1.5; font-family: var(--f-mono); font-size: var(--f-sm); }
+.tally-file { cursor: pointer; }
+.tally-file input { display: none; }
+
+.tally-error {
+  background: var(--c-warn-bg);
+  border: 1px solid var(--c-warn-border);
+  color: var(--c-warn-text);
+  border-radius: var(--r-sm);
+  padding: var(--s-sm) var(--s-md);
+  font-size: var(--f-sm);
+  margin-bottom: var(--s-md);
+}
+
+.tally-counts { display: flex; flex-wrap: wrap; gap: var(--s-sm); margin-bottom: var(--s-md); font-size: var(--f-sm); font-weight: 600; }
+.tally-count--ready { color: var(--c-ok); }
+.tally-count--check { color: var(--c-warn-text); }
+.tally-count--fix   { color: var(--c-err); }
+
+.tally-card {
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-left: 4px solid var(--c-ok);
+  border-radius: var(--r-md);
+  padding: var(--s-md);
+  margin-bottom: var(--s-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tally-card--check { border-left-color: var(--c-warn); }
+.tally-card--fix   { border-left-color: var(--c-err); }
+.tally-status { font-size: var(--f-sm); font-weight: 700; }
+.tally-card--ready .tally-status { color: var(--c-ok); }
+.tally-card--check .tally-status { color: var(--c-warn-text); }
+.tally-card--fix .tally-status   { color: var(--c-err); }
+
+.tally-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--c-text-dim);
+  margin-top: 4px;
+}
+.tally-crops { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.tally-crop { display: block; max-width: 100%; max-height: 2.5rem; border-radius: var(--r-sm); }
+.tally-written { font-family: var(--f-mono); font-size: var(--f-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
+.tally-merge { font-size: var(--f-xs); color: var(--c-text-dim); font-style: italic; }
+
+.tally-book { display: flex; flex-direction: column; gap: 6px; padding: 6px 0; border-top: 1px solid var(--c-hairline); }
+.tally-label + .tally-book { border-top: none; padding-top: 0; }
+.tally-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.tally-book-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s-sm); }
+.tally-qty { display: inline-flex; align-items: center; justify-content: center; }
+.tally-money { font-weight: 600; font-size: var(--f-sm); }
+.tally-other { font-size: var(--f-sm); color: var(--c-text-dim); }
+.tally-card .link-btn { align-self: flex-start; }
+
+.tally-off { margin: var(--s-sm) 0 var(--s-md); }
+.tally-off-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px var(--s-sm);
+  padding: var(--s-sm) 0;
+  border-bottom: 1px solid var(--c-hairline);
+}
+.tally-off-reason { font-size: var(--f-xs); color: var(--c-text-dim); }
+
+.tally-total { padding: var(--s-md); margin-bottom: var(--s-md); }
+.tally-total-books { font-weight: 700; margin-bottom: var(--s-sm); }
+.tally-total .field-label { margin-top: var(--s-sm); }
+
+.tally-picker { max-height: 80vh; display: flex; flex-direction: column; gap: var(--s-sm); }
+.tally-picker-list { overflow-y: auto; }
+.tally-picker-row { width: 100%; text-align: left; font-family: inherit; cursor: pointer; }
+
+/* ════════════════════════════════════════
    UTILITIES
    ════════════════════════════════════════ */
 .hidden { display: none !important; }

@@ -5,16 +5,17 @@
    show the login step (auth keys are cleared, the offline queue is NOT).
 */
 
-import { CONFIG } from './config.js?v=20261025';
-import { auth } from './auth.js?v=20261025';
+import { CONFIG } from './config.js?v=20261028';
+import { auth } from './auth.js?v=20261028';
 
 function _base() {
   return CONFIG.GOLOKA_URL.replace(/\/$/, '');
 }
 
-function _headers(extra) {
+// A FormData body sets its own multipart Content-Type (with the boundary).
+function _headers(extra, body) {
   const h = {
-    'Content-Type': 'application/json',
+    ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
     'ngrok-skip-browser-warning': 'true',
     ...extra,
   };
@@ -55,7 +56,7 @@ async function _tryRefresh() {
 async function _request(path, opts = {}, retried = false) {
   const resp = await fetch(`${_base()}${path}`, {
     ...opts,
-    headers: _headers(opts.headers),
+    headers: _headers(opts.headers, opts.body),
   });
   if (resp.status === 401 && auth.refreshToken && !retried) {
     if (!_refreshPromise) _refreshPromise = _tryRefresh().finally(() => { _refreshPromise = null; });
@@ -142,6 +143,32 @@ export const DB = {
       method: 'POST',
       headers,
       body: JSON.stringify(payload),
+    });
+    return resp.json();
+  },
+
+  // ── Street tally ──────────────────────────────────────
+  // One screenshot per call: keeps uploads small and gives per-screenshot progress.
+  async tallyOcr(file) {
+    const body = new FormData();
+    body.append('image', file);
+    const resp = await _request('/api/sankirtan/tally/ocr', { method: 'POST', body });
+    return resp.json();
+  },
+
+  // { text } or { pages: [[line, ...], ...] } → { lines } for the review screen.
+  async tallyParse(input) {
+    const resp = await _request('/api/sankirtan/tally/parse', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    return resp.json();
+  },
+
+  async tallyLearn(examples) {
+    const resp = await _request('/api/sankirtan/tally/learn', {
+      method: 'POST',
+      body: JSON.stringify({ examples }),
     });
     return resp.json();
   },

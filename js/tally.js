@@ -1,0 +1,192 @@
+/* Sankirtan POS — Street tally helpers
+   Turns goloka's parsed lines into review rows, switches a row between the
+   editions Claude listed (language, Soft/Hard), draws the "You wrote" crops
+   from the screenshots, and derives the totals and what to learn on submit.
+*/
+
+import { Catalog } from './catalog.js?v=20261028';
+import { COVER_PILLS } from './config.js?v=20261028';
+
+let _seq = 0;
+
+export function catalogBook(id) {
+  return Catalog.books.find(b => b.id === id) || null;
+}
+
+function _coverKey(book) {
+  return String(book?.category || '')[0] || '';
+}
+
+// The current book plus the same work in other languages and covers.
+function _editions(b) {
+  const ids = [b.bookId, ...b.alternatives];
+  return ids.map(catalogBook).filter(Boolean);
+}
+
+export const Tally = {
+  // API lines → review rows. Problems first so the devotee starts with them;
+  // the order is fixed here and not re-sorted while they fix things.
+  toRows(apiLines, crops) {
+    const rank = { fix: 0, check: 1, ready: 2, not_counted: 3 };
+    return apiLines
+      .map((l, order) => {
+        const id = ++_seq;
+        return {
+          id,
+          order,
+          serverStatus: l.status,
+          reason:     l.reason,
+          mergeNote:  l.merge_note,
+          otherNote:  l.other_note,
+          counted:    l.counted,
+          duplicate:  l.duplicate,
+          written:    l.sources.map(s => s.text),
+          crops:      l.sources.map(s => crops?.[s.page]?.[s.line]).filter(Boolean),
+          payments:   l.payments,
+          books: l.books.map((b, i) => ({
+            key:          `${id}:${i}`,
+            bookId:       b.book_id,
+            origBookId:   b.book_id,
+            qty:          b.qty,
+            written:      b.written,
+            languageOpen: b.language_open,
+            langPicked:   false,
+            alternatives: b.alternatives,
+            learned:      b.learned,
+          })),
+        };
+      })
+      .sort((a, b) => (rank[a.serverStatus] - rank[b.serverStatus]) || (a.order - b.order));
+  },
+
+  // What still blocks submit on a counted row, in plain words.
+  problem(row) {
+    if (!row.counted) return '';
+    if (row.books.some(b => !catalogBook(b.bookId))) return 'Book not recognised — choose it';
+    if (row.books.some(b => b.languageOpen && !b.langPicked)) return 'Language not written — pick one';
+    return '';
+  },
+
+  // ready | check | fix | off — drives the card colour and its status line.
+  state(row) {
+    if (row.serverStatus === 'not_counted' && !row.counted) return 'off';
+    if (row.duplicate === 'maybe' && !row.counted) return 'check';
+    if (!row.counted) return 'off';
+    const p = Tally.problem(row);
+    if (p.startsWith('Book')) return 'fix';
+    if (p || row.books.length === 0) return 'check';
+    return 'ready';
+  },
+
+  label(row) {
+    const s = Tally.state(row);
+    if (s === 'off')   return 'Not counted — ' + (row.reason || 'you left it out');
+    if (s === 'fix')   return '✖ To fix — ' + Tally.problem(row);
+    if (row.duplicate === 'maybe' && !row.counted) return '⚠ To check — maybe the same message as on another screenshot';
+    if (s === 'check') return '⚠ To check — ' + (Tally.problem(row) || 'money with no book');
+    const learned = row.books.length > 0 && row.books.every(b => b.learned && b.bookId === b.origBookId);
+    return learned ? '✔ Ready — learned from earlier' : '✔ Ready';
+  },
+
+  languages(b) {
+    const seen = [];
+    for (const e of _editions(b)) if (e.language && !seen.includes(e.language)) seen.push(e.language);
+    return seen;
+  },
+
+  // Soft/Hard choices in the current book's language; one entry means no toggle.
+  covers(b) {
+    const cur = catalogBook(b.bookId);
+    if (!cur) return [];
+    const seen = [];
+    for (const e of _editions(b)) {
+      const k = _coverKey(e);
+      if (e.language === cur.language && (k === 'S' || k === 'H') && !seen.includes(k)) seen.push(k);
+    }
+    return seen.sort();
+  },
+
+  // The edition in `lang`, keeping the cover when it exists, else Soft.
+  withLanguage(b, lang) {
+    const cur = catalogBook(b.bookId);
+    const inLang = _editions(b).filter(e => e.language === lang);
+    const pick = inLang.find(e => _coverKey(e) === _coverKey(cur))
+      || inLang.find(e => _coverKey(e) === 'S') || inLang[0];
+    return pick ? pick.id : b.bookId;
+  },
+
+  withCover(b, key) {
+    const cur = catalogBook(b.bookId);
+    const pick = _editions(b).find(e => e.language === cur?.language && _coverKey(e) === key);
+    return pick ? pick.id : b.bookId;
+  },
+
+  coverPill(key) {
+    return COVER_PILLS[key] || '';
+  },
+
+  coverKey: _coverKey,
+
+  // Cents per method over the counted rows.
+  money(rows) {
+    const out = { Cash: 0, Card: 0, Other: 0 };
+    for (const r of rows) {
+      if (!r.counted) continue;
+      for (const p of r.payments) out[p.method] = (out[p.method] || 0) + p.amount_cents;
+    }
+    return out;
+  },
+
+  notes(rows) {
+    return rows.filter(r => r.counted && r.otherNote).map(r => r.otherNote).join(', ');
+  },
+
+  bookCount(rows) {
+    return rows.reduce((n, r) => n + (r.counted ? r.books.reduce((m, b) => m + b.qty, 0) : 0), 0);
+  },
+
+  // What the devotee confirmed. A language they picked themselves isn't learned:
+  // the text didn't say it, so remembering it would make the next guess for them.
+  learnExamples(rows) {
+    const out = [];
+    for (const r of rows) {
+      if (!r.counted) continue;
+      for (const b of r.books) {
+        if (!b.written || !b.bookId || b.languageOpen) continue;
+        out.push({ written: b.written, book_id: b.bookId, corrected: b.bookId !== b.origBookId });
+      }
+    }
+    return out;
+  },
+
+  // One small image per OCR line the review needs: the devotee checks what they
+  // really typed, not what OCR made of it.
+  async crops(files, pages, apiLines) {
+    const want = {};
+    for (const l of apiLines) for (const s of l.sources) {
+      if (s.page >= 0) (want[s.page] ||= new Set()).add(s.line);
+    }
+    const out = {};
+    for (const p of Object.keys(want)) {
+      const box = i => pages[p]?.lines?.[i]?.box;
+      let bmp;
+      try { bmp = await createImageBitmap(files[p]); } catch (_) { continue; }
+      out[p] = {};
+      for (const i of want[p]) {
+        const b = box(i);
+        if (!b) continue;
+        const padX = 16, padY = 10;
+        const x = Math.max(0, b.x - padX), y = Math.max(0, b.y - padY);
+        const w = Math.min(bmp.width - x, b.w + padX * 2), h = Math.min(bmp.height - y, b.h + padY * 2);
+        const scale = Math.min(1, 600 / w);
+        const c = document.createElement('canvas');
+        c.width = Math.round(w * scale);
+        c.height = Math.round(h * scale);
+        c.getContext('2d').drawImage(bmp, x, y, w, h, 0, 0, c.width, c.height);
+        out[p][i] = c.toDataURL('image/jpeg', 0.8);
+      }
+      bmp.close?.();
+    }
+    return out;
+  },
+};
