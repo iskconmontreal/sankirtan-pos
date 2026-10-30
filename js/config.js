@@ -15,6 +15,7 @@ export const CONFIG = {
     PENDING:       'sankirtan_pending', // queued failed submissions
     RECENT:        'sankirtan_recent',  // last submitted sessions
     DRAFT:         'sankirtan_draft',   // in-progress count; cleared only on confirmed Goloka submit
+    STREET:        'sankirtan_street',  // Street notes review in progress, so a reload lands back on it
     LANGUAGE:      'sankirtan_language',   // last language filter, restored on load
     SIZE_ORDER:    'sankirtan_size_order', // 'desc' (Mahabig first) | 'asc'
     LB_VIEW:       'sankirtan_lb_view',    // leaderboard: 'group' | 'individual'

@@ -5,13 +5,13 @@
    The logged-in user is the distributor; sessions are attributed server-side.
 */
 
-import sprae from './vendor/sprae.js?v=20261102';
-import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261102';
-import { Catalog } from './catalog.js?v=20261102';
-import { Sessions } from './sessions.js?v=20261102';
-import { DB } from './db.js?v=20261102';
-import { auth } from './auth.js?v=20261102';
-import { Street, catalogBook } from './street.js?v=20261102';
+import sprae from './vendor/sprae.js?v=20261103';
+import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261103';
+import { Catalog } from './catalog.js?v=20261103';
+import { Sessions } from './sessions.js?v=20261103';
+import { DB } from './db.js?v=20261103';
+import { auth } from './auth.js?v=20261103';
+import { Street, catalogBook } from './street.js?v=20261103';
 
 // ── Module-level non-reactive ──────────────────────────────
 let _toastTimer       = null;
@@ -285,6 +285,8 @@ export const state = sprae(document.body, {
       street:          'landing',
       'street-review': 'street',
     };
+    // Backing out of the review is leaving it on purpose: a reload shouldn't bring it back.
+    if (this.step === 'street-review') this._clearStreet();
     this.goto(backMap[this.step] || 'landing');
   },
 
@@ -303,6 +305,7 @@ export const state = sprae(document.body, {
 
   reloadApp() {
     this._saveDraft();
+    if (this.step === 'street-review') this._saveStreet();
     location.reload();
   },
 
@@ -1363,6 +1366,7 @@ export const state = sprae(document.body, {
     this.streetError     = '';
     this.streetSteps     = [];
     this.streetRows      = [];
+    this._clearStreet();
     this.goto('street');
     if (Catalog.books.length === 0) this._loadBooks();
   },
@@ -1436,6 +1440,7 @@ export const state = sprae(document.body, {
       this.streetReplaceAsk  = false;
       this.streetMoneyOpen   = false;
       this._openFirstStreetProblem();
+      this._saveStreet();
       this.streetNote        = Street.notes(this.streetRows);
       this._refreshStreetMoney();
       this.goto('street-review');
@@ -1492,6 +1497,7 @@ export const state = sprae(document.body, {
     if (!this.streetNoteEdited) this.streetNote = Street.notes(this.streetRows);
     const after = this.streetRows.find(r => r.id === id);
     if (wasProblem && !['fix', 'check'].includes(Street.state(after))) this._advanceStreetProblem(id);
+    this._saveStreet();
   },
 
   // Fixing a problem row moves straight on to the next one, so a devotee can
@@ -1533,6 +1539,7 @@ export const state = sprae(document.body, {
   setStreetFilter(key) {
     this.streetFilter  = key;
     this.streetOpenRow = null;
+    this._saveStreet();
   },
 
   streetVisibleRows() {
@@ -1648,11 +1655,60 @@ export const state = sprae(document.body, {
   onStreetMoney(e, method) {
     this['street' + method] = e.target.value;
     this.streetMoneyEdited  = true;
+    this._saveStreet();
   },
 
   onStreetNote(e) {
     this.streetNote       = e.target.value;
     this.streetNoteEdited = true;
+    this._saveStreet();
+  },
+
+  // ── Street notes: survive a reload ──────────────────────
+  // The review is mirrored to localStorage on every change, like the count
+  // draft. Crops are the bulk of it; if the phone's storage is full they are
+  // dropped and the rows fall back to showing the written text.
+
+  _saveStreet() {
+    if (!this.streetRows.length) return;
+    const saved = {
+      user_id: auth.userId, saved_at: Date.now(), rows: this.streetRows,
+      cash: this.streetCash, card: this.streetCard, other: this.streetOther, moneyEdited: this.streetMoneyEdited,
+      note: this.streetNote, noteEdited: this.streetNoteEdited, filter: this.streetFilter,
+    };
+    try {
+      localStorage.setItem(CONFIG.STORAGE_KEYS.STREET, JSON.stringify(saved));
+    } catch (_) {
+      try {
+        saved.rows = saved.rows.map(r => ({ ...r, crops: [] }));
+        localStorage.setItem(CONFIG.STORAGE_KEYS.STREET, JSON.stringify(saved));
+      } catch (_) {}
+    }
+  },
+
+  _clearStreet() {
+    try { localStorage.removeItem(CONFIG.STORAGE_KEYS.STREET); } catch (_) {}
+  },
+
+  // Back on the review after a reload, if this user had one open today.
+  _restoreStreet() {
+    const saved = _readJSON(CONFIG.STORAGE_KEYS.STREET, null);
+    if (!saved || !Array.isArray(saved.rows) || !saved.rows.length) return false;
+    if (saved.user_id !== auth.userId || Date.now() - saved.saved_at > 24 * 3600 * 1000) {
+      this._clearStreet();
+      return false;
+    }
+    this.streetRows        = saved.rows;
+    this.streetCash        = saved.cash || '';
+    this.streetCard        = saved.card || '';
+    this.streetOther       = saved.other || '';
+    this.streetMoneyEdited = !!saved.moneyEdited;
+    this.streetNote        = saved.note || '';
+    this.streetNoteEdited  = !!saved.noteEdited;
+    this.streetFilter      = saved.filter || 'all';
+    this.streetOpenRow     = null;
+    this.goto('street-review');
+    return true;
   },
 
   // Opens on the whole catalog (in the row's language when known), so the
@@ -1743,6 +1799,7 @@ export const state = sprae(document.body, {
       // Not sent but kept safe in the pending queue, like any failed submit.
       this.goto('landing');
     }
+    this._clearStreet();
     this.streetRows = [];
     _streetFiles = [];
   },
@@ -1792,7 +1849,7 @@ export const state = sprae(document.body, {
 
     // Recover any in-progress count that survived a reload / tab eviction
     // (iOS Safari discards backgrounded tabs on screen-lock).
-    this._restoreDraft();
+    if (!this._restoreStreet()) this._restoreDraft();
 
     if (bookResult.source === 'cache') this.refreshCatalog();
     if (bookResult.source === 'empty') {
