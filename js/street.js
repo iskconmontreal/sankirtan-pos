@@ -4,8 +4,8 @@
    from the screenshots, and derives the totals and what to learn on submit.
 */
 
-import { Catalog } from './catalog.js?v=20261103';
-import { COVER_PILLS } from './config.js?v=20261103';
+import { Catalog } from './catalog.js?v=20261104';
+import { COVER_PILLS } from './config.js?v=20261104';
 
 let _seq = 0;
 
@@ -80,20 +80,41 @@ export const Street = {
     return 'ready';
   },
 
-  label(row) {
-    const s = Street.state(row);
-    if (s === 'off')   return 'Not counted — ' + (row.reason || 'you left it out');
-    if (s === 'fix')   return '✖ To fix — ' + Street.problem(row);
-    if (row.duplicate === 'maybe' && !row.counted) return '⚠ To check — maybe the same message as on another screenshot';
-    if (s === 'check') return '⚠ To check — ' + (Street.problem(row) || 'money with no book');
-    const learned = row.books.length > 0 && row.books.every(b => b.learned && b.bookId === b.origBookId);
-    return learned ? '✔ Ready — learned from earlier' : '✔ Ready';
-  },
-
   // The current book first, then the other editions Claude listed.
   editions(b) {
     const seen = new Set();
     return _editions(b).filter(e => !seen.has(e.id) && seen.add(e.id));
+  },
+
+  // "English · Bhagavad-gita · Soft"; langLabel is state's label helper.
+  editionText(book, langLabel) {
+    if (!book) return 'No book chosen';
+    return [langLabel(book.language), book.title, Street.coverWord(book)].filter(Boolean).join(' · ');
+  },
+
+  // The detail header: what the line still needs, in plain words.
+  statusText(row) {
+    const s = Street.state(row);
+    if (s === 'off') return 'Not counted — ' + (row.reason || 'you left it out');
+    if (s === 'fix') return 'Book not recognised';
+    if (row.duplicate === 'maybe' && !row.counted) return 'Maybe the same message as on another screenshot';
+    if (s === 'check') return Street.problem(row) ? 'Language not written' : 'Money with no book';
+    const learned = row.books.length > 0 && row.books.every(b => b.learned && b.bookId === b.origBookId);
+    return learned ? 'Ready · learned from earlier' : 'Ready';
+  },
+
+  // Small inline SVGs (no emoji): status glyphs, chevron, checkmark.
+  icon(name) {
+    const svg = (body, cls) => `<svg class="sn-icon ${cls}" viewBox="0 0 20 20" aria-hidden="true">${body}</svg>`;
+    switch (name) {
+      case 'status-ready': return svg('<circle cx="10" cy="10" r="9"/><path d="M6 10.4l2.6 2.6L14.2 7.4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>', 'sn-icon--ok');
+      case 'status-check': return svg('<circle cx="10" cy="10" r="9"/><path d="M10 5.5v5.5" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="14.2" r="1.2" fill="#fff"/>', 'sn-icon--warn');
+      case 'status-fix':   return svg('<circle cx="10" cy="10" r="9"/><path d="M7 7l6 6M13 7l-6 6" stroke="#fff" stroke-width="2" stroke-linecap="round"/>', 'sn-icon--err');
+      case 'status-off':   return svg('<circle cx="10" cy="10" r="8.25" fill="none" stroke-width="1.5"/><path d="M6.5 10h7" stroke-width="1.5" stroke-linecap="round"/>', 'sn-icon--off');
+      case 'chevron':      return svg('<path d="M7.5 4.5l5.5 5.5-5.5 5.5" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>', 'sn-icon--chevron');
+      case 'check':        return svg('<path d="M4.5 10.5l3.5 3.5 7.5-8" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>', 'sn-icon--check');
+    }
+    return '';
   },
 
   coverWord(book) {

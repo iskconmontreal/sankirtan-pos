@@ -5,13 +5,13 @@
    The logged-in user is the distributor; sessions are attributed server-side.
 */
 
-import sprae from './vendor/sprae.js?v=20261103';
-import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261103';
-import { Catalog } from './catalog.js?v=20261103';
-import { Sessions } from './sessions.js?v=20261103';
-import { DB } from './db.js?v=20261103';
-import { auth } from './auth.js?v=20261103';
-import { Street, catalogBook } from './street.js?v=20261103';
+import sprae from './vendor/sprae.js?v=20261104';
+import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261104';
+import { Catalog } from './catalog.js?v=20261104';
+import { Sessions } from './sessions.js?v=20261104';
+import { DB } from './db.js?v=20261104';
+import { auth } from './auth.js?v=20261104';
+import { Street, catalogBook } from './street.js?v=20261104';
 
 // ── Module-level non-reactive ──────────────────────────────
 let _toastTimer       = null;
@@ -243,8 +243,9 @@ export const state = sprae(document.body, {
   streetOther:       '',
   streetMoneyEdited: false,
   streetNote:        '',
-  streetFilter:      'all',  // all | fix | check | ready | off
-  streetOpenRow:     null,   // id of the row whose editor is open
+  streetFilter:      'all',  // fix | check | ready | all
+  streetSelected:    null,   // id of the line shown in the detail sheet / pane
+  streetConfirmAllAsk: false,
   streetMoneyOpen:   false,
   streetReplaceAsk:  false,
   streetPickerFor:   null,   // { row, key } of the book being chosen
@@ -1490,31 +1491,34 @@ export const state = sprae(document.body, {
   // Rows are replaced, never mutated in place, so Sprae re-renders the row.
   // A JSON copy: structuredClone can't copy Sprae's reactive proxies.
   _patchStreetRow(id, fn) {
-    const before = this.streetRows.find(r => r.id === id);
-    const wasProblem = before && ['fix', 'check'].includes(Street.state(before));
     this.streetRows = this.streetRows.map(r => (r.id === id ? fn(JSON.parse(JSON.stringify(r))) : r));
+    this._afterStreetChange();
+  },
+
+  _afterStreetChange() {
     this._refreshStreetMoney();
     if (!this.streetNoteEdited) this.streetNote = Street.notes(this.streetRows);
-    const after = this.streetRows.find(r => r.id === id);
-    if (wasProblem && !['fix', 'check'].includes(Street.state(after))) this._advanceStreetProblem(id);
     this._saveStreet();
   },
 
-  // Fixing a problem row moves straight on to the next one, so a devotee can
-  // answer every question without scrolling.
-  _advanceStreetProblem(id) {
+  // After a Confirm, the next line still needing an answer is selected; the
+  // list itself only changes once the devotee has confirmed.
+  _selectNextStreetProblem(id) {
     const at = this.streetRows.findIndex(r => r.id === id);
     const isProblem = r => ['fix', 'check'].includes(Street.state(r));
     const next = this.streetRows.slice(at + 1).find(isProblem) || this.streetRows.find(isProblem);
     if (next && this.streetFilter !== 'all' && Street.state(next) !== this.streetFilter) this.streetFilter = Street.state(next);
     if (!next && this.streetVisibleRows().length === 0) this.streetFilter = 'all';
-    this.streetOpenRow = next ? next.id : null;
+    this.streetSelected = next ? next.id : null;
   },
 
   _openFirstStreetProblem() {
     const first = ['fix', 'check'].find(st => this.streetCount(st) > 0);
-    this.streetFilter  = first || 'all';
-    this.streetOpenRow = first ? this.streetRows.find(r => Street.state(r) === first).id : null;
+    this.streetFilter   = first || 'all';
+    // Side by side on a computer the first problem is shown; on a phone a sheet
+    // popping up on arrival would hide the list, so nothing opens by itself.
+    const wide = matchMedia('(min-width: 900px)').matches;
+    this.streetSelected = first && wide ? this.streetRows.find(r => Street.state(r) === first).id : null;
   },
 
   _patchStreetBook(rowId, key, fn) {
@@ -1528,44 +1532,113 @@ export const state = sprae(document.body, {
   streetBlocked() { return this.streetRows.filter(r => Street.problem(r)).length; },
   streetBooks()   { return Street.bookCount(this.streetRows); },
   streetState(row) { return Street.state(row); },
-  streetLabel(row) { return Street.label(row); },
 
-  streetTabs() {
-    const tabs = [['all', 'All'], ['fix', 'To fix'], ['check', 'To check'], ['ready', 'Ready'], ['off', 'Not counted']]
+  // Segmented control: always the same four segments, so it never shifts.
+  streetSegments() {
+    return [['fix', 'To fix'], ['check', 'To check'], ['ready', 'Ready'], ['all', 'All']]
       .map(([key, label]) => ({ key, label, count: key === 'all' ? this.streetRows.length : this.streetCount(key) }));
-    return tabs.filter(t => t.key === 'all' || t.count > 0);
   },
 
   setStreetFilter(key) {
-    this.streetFilter  = key;
-    this.streetOpenRow = null;
+    this.streetFilter = key;
     this._saveStreet();
   },
 
+  // "All" lists every counted line; lines left out get their own section.
   streetVisibleRows() {
-    return this.streetFilter === 'all' ? this.streetRows : this.streetRows.filter(r => Street.state(r) === this.streetFilter);
+    if (this.streetFilter === 'all') return this.streetRows.filter(r => Street.state(r) !== 'off');
+    return this.streetRows.filter(r => Street.state(r) === this.streetFilter);
   },
 
-  toggleStreetRow(row) {
-    this.streetOpenRow = this.streetOpenRow === row.id ? null : row.id;
+  streetOffRows() { return this.streetRows.filter(r => Street.state(r) === 'off'); },
+
+  streetEmptyText() {
+    return { fix: 'Nothing to fix.', check: 'Nothing to check.', ready: 'No line is ready yet.' }[this.streetFilter] || 'No lines.';
   },
 
-  streetSym(row) {
-    return { fix: '✖', check: '⚠', ready: '✔', off: '–' }[Street.state(row)];
+  selectStreetRow(row) { this.streetSelected = row.id; },
+  closeStreetDetail()  { this.streetSelected = null; },
+  streetSelectedRows() { return this.streetRows.filter(r => r.id === this.streetSelected); },
+
+  streetIcon(name)       { return Street.icon(name); },
+  streetStatusIcon(row)  { return Street.icon('status-' + Street.state(row)); },
+  streetStatusText(row)  { return Street.statusText(row); },
+
+  streetRowTitle(row) {
+    if (!row.books.length) return Street.state(row) === 'off' ? (row.reason || 'Not counted') : 'Money only';
+    return row.books.map(b => (b.qty > 1 ? b.qty + ' × ' : '') + (catalogBook(b.pendingId || b.bookId)?.title || 'Choose a book')).join(' + ');
   },
 
-  streetBooksText(row) {
-    if (!row.books.length) return Street.state(row) === 'off' ? (row.reason || 'Left out') : 'No book';
-    return row.books.map(b => (b.qty > 1 ? b.qty + '× ' : '') + (catalogBook(b.bookId)?.title || 'Choose the book')).join('  +  ');
+  streetRowSub(row) {
+    const lines = row.books.map(b => Street.bookLine(b.pendingId ? { ...b, bookId: b.pendingId, langPicked: true } : b)).filter(Boolean);
+    return [row.written.join(' + '), ...lines].join(' · ');
   },
 
-  streetLangText(row) {
-    return row.books.map(b => Street.bookLine(b)).join(', ');
+  // ── Staged choices: pick, see before → after, then Confirm ──
+
+  streetPending(row) { return row.books.some(b => b.pendingId); },
+
+  _streetConfirmable(row) {
+    if (!row.counted) return false;
+    return this.streetPending(row) || row.books.some(b => b.bookId && b.languageOpen && !b.langPicked);
   },
 
-  streetQtyText(row) {
-    const n = row.books.reduce((sum, b) => sum + b.qty, 0);
-    return n ? String(n) : '';
+  streetConfirmableCount() { return this.streetRows.filter(r => this._streetConfirmable(r)).length; },
+
+  _applyStreetRow(r) {
+    return {
+      ...r,
+      books: r.books.map(b => {
+        if (b.pendingId) return { ...b, bookId: b.pendingId, pendingId: null, langPicked: true };
+        if (b.bookId && b.languageOpen && !b.langPicked) return { ...b, langPicked: true };
+        return b;
+      }),
+    };
+  },
+
+  // Confirm on a line with nothing to answer simply moves on.
+  confirmStreetRow(row) {
+    this._patchStreetRow(row.id, r => this._applyStreetRow(r));
+    this._selectNextStreetProblem(row.id);
+  },
+
+  streetCanConfirm(row) {
+    return !row.counted || row.books.every(b => b.pendingId || catalogBook(b.bookId));
+  },
+
+  streetConfirmLabel(row) {
+    if (!this.streetCanConfirm(row)) return 'Choose a book first';
+    if (this.streetPending(row)) return 'Confirm change';
+    if (row.books.some(b => b.languageOpen && !b.langPicked)) return 'Confirm suggestion';
+    return 'Next';
+  },
+
+  undoStreetRow(row) {
+    this._patchStreetRow(row.id, r => ({ ...r, books: r.books.map(b => ({ ...b, pendingId: null })) }));
+  },
+
+  askConfirmAllStreet()    { this.streetConfirmAllAsk = true; },
+  cancelConfirmAllStreet() { this.streetConfirmAllAsk = false; },
+
+  // Every staged choice and every suggested edition in one go. Lines with no
+  // book at all stay as they are: there is nothing to confirm there.
+  confirmAllStreet() {
+    this.streetRows = this.streetRows.map(r => (this._streetConfirmable(r) ? this._applyStreetRow(r) : r));
+    this.streetConfirmAllAsk = false;
+    this.streetFilter   = this.streetCount('fix') ? 'fix' : 'all';
+    this.streetSelected = null;
+    this._afterStreetChange();
+  },
+
+  // Why Submit is still disabled, in words; '' when it isn't.
+  streetBlockedReason() {
+    const pending = this.streetRows.filter(r => this.streetPending(r)).length;
+    if (pending) return `${pending} ${pending === 1 ? 'change' : 'changes'} to confirm`;
+    const book = this.streetRows.filter(r => r.counted && r.books.some(b => !catalogBook(b.bookId))).length;
+    if (book) return `${book} ${book === 1 ? 'line needs' : 'lines need'} a book`;
+    const lang = this.streetBlocked();
+    if (lang) return `${lang} ${lang === 1 ? 'line needs' : 'lines need'} a language`;
+    return '';
   },
 
   streetMoneyText(row) {
@@ -1590,6 +1663,7 @@ export const state = sprae(document.body, {
   },
 
   streetTitle(b)  { return catalogBook(b.bookId)?.title || ''; },
+  catalogBookFor(b) { return catalogBook(b.pendingId || b.bookId); },
   streetCover(b)  { return Street.coverKey(catalogBook(b.bookId)); },
   streetCoverPill(k) { return Street.coverPill(k); },
 
@@ -1602,12 +1676,14 @@ export const state = sprae(document.body, {
     }));
   },
 
-  streetEditionOn(b, id) {
-    return b.bookId === id && (!b.languageOpen || b.langPicked);
-  },
+  // The edition that will be used: the staged one, else the current one.
+  streetEditionChosen(b, id) { return (b.pendingId || b.bookId) === id; },
+  streetEditionSuggested(b, id) { return b.languageOpen && !b.langPicked && b.bookId === id; },
+  streetEditionText(id) { return Street.editionText(catalogBook(id), this.langLabel.bind(this)); },
 
+  // Choosing only stages the edition: the line keeps its place until Confirm.
   pickStreetEdition(row, b, id) {
-    this._patchStreetBook(row.id, b.key, x => ({ ...x, bookId: id, langPicked: true }));
+    this._patchStreetBook(row.id, b.key, x => ({ ...x, pendingId: id === x.bookId ? null : id }));
   },
 
   // Money and Other are edited on change, not per keystroke: each edit
@@ -1706,7 +1782,7 @@ export const state = sprae(document.body, {
     this.streetNote        = saved.note || '';
     this.streetNoteEdited  = !!saved.noteEdited;
     this.streetFilter      = saved.filter || 'all';
-    this.streetOpenRow     = null;
+    this.streetSelected    = null;
     this.goto('street-review');
     return true;
   },
@@ -1735,21 +1811,26 @@ export const state = sprae(document.body, {
     this._runStreetPicker();
   },
 
-  setStreetPickerLang(v)  { this.streetPickerLang  = v; this._runStreetPicker(); },
-  setStreetPickerSize(v)  { this.streetPickerSize  = v; this._runStreetPicker(); },
-  setStreetPickerCover(v) { this.streetPickerCover = v; this._runStreetPicker(); },
   streetPickerLanguages() { return Catalog.languages(); },
 
   closeStreetPicker() { this.streetPickerFor = null; },
 
-  // Choosing a book by hand answers the language question too.
+  // Staged like an edition: before → after shows until the devotee confirms.
   chooseStreetBook(book) {
     const { row, key } = this.streetPickerFor;
-    this._patchStreetBook(row, key, x => ({
-      ...x, bookId: book.id, langPicked: true,
-      alternatives: x.alternatives.filter(id => id !== book.id),
-    }));
+    this._patchStreetBook(row, key, x => ({ ...x, pendingId: book.id === x.bookId ? null : book.id }));
     this.streetPickerFor = null;
+  },
+
+  streetPickerChosen(book) {
+    const { row, key } = this.streetPickerFor || {};
+    const b = this.streetRows.find(r => r.id === row)?.books.find(x => x.key === key);
+    return !!b && (b.pendingId || b.bookId) === book.id;
+  },
+
+  onStreetPickerSelect(e, which) {
+    this['streetPicker' + which] = e.target.value;
+    this._runStreetPicker();
   },
 
   // The cart is loaded from the reviewed rows and sent by the normal
