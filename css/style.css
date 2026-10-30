@@ -1957,7 +1957,28 @@ body {
 .street-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .street-book-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s-sm); }
 .street-qty { display: inline-flex; align-items: center; justify-content: center; }
-.street-other { font-size: var(--f-sm); color: var(--c-text-dim); }
+.street-field-label { display: block; font-size: var(--f-xs); font-weight: 700; color: var(--c-text-dim); margin-bottom: 4px; }
+.street-editions { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.street-edition {
+  padding: 8px 10px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-family: inherit;
+  font-size: var(--f-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.street-edition--on { border-color: var(--c-accent); box-shadow: inset 3px 0 0 var(--c-accent); font-weight: 600; }
+.street-pay { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--c-hairline); }
+.street-pay .link-btn { align-self: flex-start; }
+.street-pay-row { display: flex; align-items: center; gap: 8px; }
+.street-pay-amt { width: 8rem; flex-shrink: 0; }
+.street-pay-amt .currency-prefix { font-size: 1rem; padding: 6px 8px; }
+.street-pay-amt .actual-input { font-size: 1rem; padding: 6px 8px; text-align: right; }
+.street-pay-method { width: auto; min-height: 0; padding: 7px 10px; }
+.street-pay-remove { border: none; background: none; color: var(--c-text-dim); font-size: var(--f-md); cursor: pointer; padding: 6px; }
 .street-edit-actions { display: flex; flex-wrap: wrap; gap: var(--s-md); }
 
 .totals-bar.street-bar { max-width: 70rem; }
@@ -2015,8 +2036,14 @@ body {
 .street-progress .street-error { align-self: stretch; margin: var(--s-sm) 0 0; text-align: left; }
 .street-progress-actions { display: flex; gap: var(--s-sm); margin-top: var(--s-sm); }
 
-.street-picker { max-height: 80vh; display: flex; flex-direction: column; gap: var(--s-sm); }
-.street-picker-list { overflow-y: auto; }
+.street-picker { height: 85vh; display: flex; flex-direction: column; gap: var(--s-sm); }
+.street-picker-list { flex: 1; min-height: 0; overflow-y: auto; }
+.street-picker-wrote { font-size: var(--f-sm); color: var(--c-text-dim); }
+.street-picker-wrote code { font-family: var(--f-mono); color: var(--c-text); }
+.street-picker-chips { display: flex; gap: 6px; overflow-x: auto; flex-shrink: 0; scrollbar-width: none; }
+.street-picker-chips .chip { flex-shrink: 0; }
+.street-picker-gap { flex: 0 0 var(--s-sm); }
+.street-picker-count { font-size: var(--f-xs); color: var(--c-text-dim); }
 .street-picker-row { width: 100%; text-align: left; font-family: inherit; cursor: pointer; }
 
 /* ════════════════════════════════════════

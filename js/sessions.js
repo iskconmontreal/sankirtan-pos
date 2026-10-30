@@ -3,7 +3,7 @@
    and persists pending (failed) submissions to localStorage.
 */
 
-import { CONFIG } from './config.js?v=20261101';
+import { CONFIG } from './config.js?v=20261102';
 
 function _newKey() {
   return (crypto && crypto.randomUUID) ? crypto.randomUUID()

@@ -5,13 +5,13 @@
    The logged-in user is the distributor; sessions are attributed server-side.
 */
 
-import sprae from './vendor/sprae.js?v=20261101';
-import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261101';
-import { Catalog } from './catalog.js?v=20261101';
-import { Sessions } from './sessions.js?v=20261101';
-import { DB } from './db.js?v=20261101';
-import { auth } from './auth.js?v=20261101';
-import { Street, catalogBook } from './street.js?v=20261101';
+import sprae from './vendor/sprae.js?v=20261102';
+import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261102';
+import { Catalog } from './catalog.js?v=20261102';
+import { Sessions } from './sessions.js?v=20261102';
+import { DB } from './db.js?v=20261102';
+import { auth } from './auth.js?v=20261102';
+import { Street, catalogBook } from './street.js?v=20261102';
 
 // ── Module-level non-reactive ──────────────────────────────
 let _toastTimer       = null;
@@ -249,7 +249,12 @@ export const state = sprae(document.body, {
   streetReplaceAsk:  false,
   streetPickerFor:   null,   // { row, key } of the book being chosen
   streetPickerQuery: '',
+  streetPickerLang:  '',
+  streetPickerSize:  '',
+  streetPickerCover: '',
+  streetPickerWritten: '',
   streetPickerResults: [],
+  streetNoteEdited:  false,
 
   // UI
   isOffline:    false,
@@ -1427,6 +1432,7 @@ export const state = sprae(document.body, {
       this.streetSteps       = [];
       this.streetRows        = Street.toRows(parsed.lines, crops);
       this.streetMoneyEdited = false;
+      this.streetNoteEdited  = false;
       this.streetReplaceAsk  = false;
       this.streetMoneyOpen   = false;
       this._openFirstStreetProblem();
@@ -1476,13 +1482,14 @@ export const state = sprae(document.body, {
     this.streetOther = fmt(m.Other);
   },
 
-  // Rows are replaced, never mutated in place, so Sprae re-renders the card.
+  // Rows are replaced, never mutated in place, so Sprae re-renders the row.
   // A JSON copy: structuredClone can't copy Sprae's reactive proxies.
   _patchStreetRow(id, fn) {
     const before = this.streetRows.find(r => r.id === id);
     const wasProblem = before && ['fix', 'check'].includes(Street.state(before));
     this.streetRows = this.streetRows.map(r => (r.id === id ? fn(JSON.parse(JSON.stringify(r))) : r));
     this._refreshStreetMoney();
+    if (!this.streetNoteEdited) this.streetNote = Street.notes(this.streetRows);
     const after = this.streetRows.find(r => r.id === id);
     if (wasProblem && !['fix', 'check'].includes(Street.state(after))) this._advanceStreetProblem(id);
   },
@@ -1577,19 +1584,55 @@ export const state = sprae(document.body, {
 
   streetTitle(b)  { return catalogBook(b.bookId)?.title || ''; },
   streetCover(b)  { return Street.coverKey(catalogBook(b.bookId)); },
-  streetLangOn(b, lang) {
-    return (!b.languageOpen || b.langPicked) && catalogBook(b.bookId)?.language === lang;
-  },
-  streetLanguages(b) { return Street.languages(b); },
-  streetCovers(b)    { return Street.covers(b); },
   streetCoverPill(k) { return Street.coverPill(k); },
 
-  pickStreetLanguage(row, b, lang) {
-    this._patchStreetBook(row.id, b.key, x => ({ ...x, bookId: Street.withLanguage(x, lang), langPicked: true }));
+  // The same work in other languages and covers, named in full so the devotee
+  // sees exactly which book they pick.
+  streetEditions(b) {
+    return Street.editions(b).map(e => ({
+      id: e.id,
+      label: `${this.langLabel(e.language)} · ${e.title} · ${Street.coverWord(e)}`,
+    }));
   },
 
-  pickStreetCover(row, b, key) {
-    this._patchStreetBook(row.id, b.key, x => ({ ...x, bookId: Street.withCover(x, key) }));
+  streetEditionOn(b, id) {
+    return b.bookId === id && (!b.languageOpen || b.langPicked);
+  },
+
+  pickStreetEdition(row, b, id) {
+    this._patchStreetBook(row.id, b.key, x => ({ ...x, bookId: id, langPicked: true }));
+  },
+
+  // Money and Other are edited on change, not per keystroke: each edit
+  // replaces the row, and re-rendering mid-typing would drop the cursor.
+  streetAmount(p) {
+    return p.amount_cents ? (p.amount_cents % 100 ? (p.amount_cents / 100).toFixed(2) : String(p.amount_cents / 100)) : '';
+  },
+
+  _patchStreetPayments(row, fn) {
+    this.streetMoneyEdited = false;
+    this._patchStreetRow(row.id, r => ({ ...r, payments: fn(r.payments) }));
+  },
+
+  setStreetPayAmount(row, p, value) {
+    this._patchStreetPayments(row, list => list.map(x => (x.key === p.key ? { ...x, amount_cents: _toCents(value) } : x)));
+  },
+
+  setStreetPayMethod(row, p, method) {
+    this._patchStreetPayments(row, list => list.map(x => (x.key === p.key ? { ...x, method } : x)));
+  },
+
+  addStreetPayment(row) {
+    this._patchStreetPayments(row, list => [...list, { key: Street.newKey(), method: 'Cash', amount_cents: 0 }]);
+  },
+
+  removeStreetPayment(row, p) {
+    this._patchStreetPayments(row, list => list.filter(x => x.key !== p.key));
+  },
+
+  setStreetOther(row, value) {
+    this.streetNoteEdited = false;
+    this._patchStreetRow(row.id, r => ({ ...r, otherNote: value.trim() }));
   },
 
   streetQty(row, b, delta) {
@@ -1598,7 +1641,6 @@ export const state = sprae(document.body, {
 
   toggleStreetCounted(row) {
     this._patchStreetRow(row.id, r => ({ ...r, counted: !r.counted }));
-    this.streetNote = Street.notes(this.streetRows);
   },
 
   cancelStreetReplace() { this.streetReplaceAsk = false; },
@@ -1608,18 +1650,39 @@ export const state = sprae(document.body, {
     this.streetMoneyEdited  = true;
   },
 
-  onStreetNote(e) { this.streetNote = e.target.value; },
+  onStreetNote(e) {
+    this.streetNote       = e.target.value;
+    this.streetNoteEdited = true;
+  },
 
+  // Opens on the whole catalog (in the row's language when known), so the
+  // devotee can browse; the field and chips only narrow it.
   openStreetPicker(row, b) {
     this.streetPickerFor     = { row: row.id, key: b.key };
-    this.streetPickerQuery   = b.written || '';
-    this.streetPickerResults = Catalog.search(this.streetPickerQuery);
+    this.streetPickerWritten = row.written.join('  +  ');
+    this.streetPickerQuery   = '';
+    this.streetPickerLang    = catalogBook(b.bookId)?.language || '';
+    this.streetPickerSize    = '';
+    this.streetPickerCover   = '';
+    this._runStreetPicker();
+  },
+
+  _runStreetPicker() {
+    this.streetPickerResults = Catalog.filter({
+      query: this.streetPickerQuery, language: this.streetPickerLang,
+      size: this.streetPickerSize, cover: this.streetPickerCover,
+    });
   },
 
   onStreetPickerInput(e) {
-    this.streetPickerQuery   = e.target.value;
-    this.streetPickerResults = Catalog.search(this.streetPickerQuery);
+    this.streetPickerQuery = e.target.value;
+    this._runStreetPicker();
   },
+
+  setStreetPickerLang(v)  { this.streetPickerLang  = v; this._runStreetPicker(); },
+  setStreetPickerSize(v)  { this.streetPickerSize  = v; this._runStreetPicker(); },
+  setStreetPickerCover(v) { this.streetPickerCover = v; this._runStreetPicker(); },
+  streetPickerLanguages() { return Catalog.languages(); },
 
   closeStreetPicker() { this.streetPickerFor = null; },
 

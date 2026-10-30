@@ -4,8 +4,8 @@
    from the screenshots, and derives the totals and what to learn on submit.
 */
 
-import { Catalog } from './catalog.js?v=20261101';
-import { COVER_PILLS } from './config.js?v=20261101';
+import { Catalog } from './catalog.js?v=20261102';
+import { COVER_PILLS } from './config.js?v=20261102';
 
 let _seq = 0;
 
@@ -44,7 +44,7 @@ export const Street = {
           duplicate:  l.duplicate,
           written:    l.sources.map(s => s.text),
           crops:      l.sources.map(s => crops?.[s.page]?.[s.line]).filter(Boolean),
-          payments:   l.payments,
+          payments:   l.payments.map(p => ({ ...p, key: 'p' + (++_seq) })),
           books: l.books.map((b, i) => ({
             key:          `${id}:${i}`,
             bookId:       b.book_id,
@@ -90,37 +90,18 @@ export const Street = {
     return learned ? '✔ Ready — learned from earlier' : '✔ Ready';
   },
 
-  languages(b) {
-    const seen = [];
-    for (const e of _editions(b)) if (e.language && !seen.includes(e.language)) seen.push(e.language);
-    return seen;
+  // The current book first, then the other editions Claude listed.
+  editions(b) {
+    const seen = new Set();
+    return _editions(b).filter(e => !seen.has(e.id) && seen.add(e.id));
   },
 
-  // Soft/Hard choices in the current book's language; one entry means no toggle.
-  covers(b) {
-    const cur = catalogBook(b.bookId);
-    if (!cur) return [];
-    const seen = [];
-    for (const e of _editions(b)) {
-      const k = _coverKey(e);
-      if (e.language === cur.language && (k === 'S' || k === 'H') && !seen.includes(k)) seen.push(k);
-    }
-    return seen.sort();
+  coverWord(book) {
+    return { S: 'Soft', H: 'Hard', A: 'Audio', E: 'Ebook' }[_coverKey(book)] || '';
   },
 
-  // The edition in `lang`, keeping the cover when it exists, else Soft.
-  withLanguage(b, lang) {
-    const cur = catalogBook(b.bookId);
-    const inLang = _editions(b).filter(e => e.language === lang);
-    const pick = inLang.find(e => _coverKey(e) === _coverKey(cur))
-      || inLang.find(e => _coverKey(e) === 'S') || inLang[0];
-    return pick ? pick.id : b.bookId;
-  },
-
-  withCover(b, key) {
-    const cur = catalogBook(b.bookId);
-    const pick = _editions(b).find(e => e.language === cur?.language && _coverKey(e) === key);
-    return pick ? pick.id : b.bookId;
+  newKey() {
+    return 'p' + (++_seq);
   },
 
   // Short "ES · Hard" for the table; "?" while the language is still to pick.
@@ -128,7 +109,7 @@ export const Street = {
     const book = catalogBook(b.bookId);
     if (!book) return '';
     const lang = b.languageOpen && !b.langPicked ? '?' : (LANG_CODES[book.language] || String(book.language).slice(0, 2).toUpperCase());
-    const cover = { S: 'Soft', H: 'Hard', A: 'Audio', E: 'Ebook' }[_coverKey(book)] || '';
+    const cover = Street.coverWord(book);
     return cover ? `${lang} · ${cover}` : lang;
   },
 

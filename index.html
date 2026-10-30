@@ -7,8 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Sankirtan POS — ISKCON Montréal</title>
-  <link rel="stylesheet" href="css/tokens.css?v=20261101">
-  <link rel="stylesheet" href="css/style.css?v=20261101">
+  <link rel="stylesheet" href="css/tokens.css?v=20261102">
+  <link rel="stylesheet" href="css/style.css?v=20261102">
 </head>
 <body>
 
@@ -678,15 +678,11 @@
                 <span class="cover-pill" :if="streetCoverPill(streetCover(b))"
                       :class="coverPillClass(streetCover(b))" :text="streetCoverPill(streetCover(b))"></span>
               </div>
-              <div class="street-pills" :if="streetTitle(b) && streetLanguages(b).length > 1">
-                <button class="lang-pill" :each="lang in streetLanguages(b)"
-                        :class="streetLangOn(b, lang) ? 'lang-pill--on' : ''"
-                        :onclick="pickStreetLanguage(row, b, lang)" :text="langLabel(lang)"></button>
-              </div>
-              <div class="street-pills" :if="streetTitle(b) && streetCovers(b).length > 1">
-                <button class="chip" :each="k in streetCovers(b)"
-                        :class="streetCover(b) === k ? 'chip--dark' : ''"
-                        :onclick="pickStreetCover(row, b, k)" :text="k === 'H' ? 'Hard' : 'Soft'"></button>
+              <div class="street-editions" :if="streetTitle(b) && streetEditions(b).length > 1">
+                <span class="street-field-label" :text="b.languageOpen && !b.langPicked ? 'Which edition? The language wasn\'t written' : 'Edition'"></span>
+                <button class="street-edition" :each="e in streetEditions(b)"
+                        :class="streetEditionOn(b, e.id) ? 'street-edition--on' : ''"
+                        :onclick="pickStreetEdition(row, b, e.id)" :text="e.label"></button>
               </div>
               <div class="street-book-foot">
                 <div class="qty-controls">
@@ -699,7 +695,28 @@
               </div>
             </div>
 
-            <div class="street-other" :if="row.otherNote" :text="'Other: ' + row.otherNote"></div>
+            <div class="street-pay">
+              <span class="street-field-label">Money</span>
+              <div :each="p in row.payments" class="street-pay-row">
+                <div class="actual-input-wrapper street-pay-amt">
+                  <span class="currency-prefix">$</span>
+                  <input class="actual-input" type="text" inputmode="decimal" placeholder="0.00"
+                         onfocus="this.select()" :value="streetAmount(p)"
+                         :onchange="e => setStreetPayAmount(row, p, e.target.value)">
+                </div>
+                <select class="text-input street-pay-method" :onchange="e => setStreetPayMethod(row, p, e.target.value)">
+                  <option :each="m in ['Cash', 'Card', 'Other']" :value="m" :selected="p.method === m" :text="m"></option>
+                </select>
+                <button class="street-pay-remove" :onclick="removeStreetPayment(row, p)" aria-label="Remove this payment">✕</button>
+              </div>
+              <button class="link-btn link-btn--sm" :onclick="addStreetPayment(row)">＋ Add payment</button>
+            </div>
+
+            <label class="street-pay">
+              <span class="street-field-label">Other <span class="optional-tag">foreign money, gifts</span></span>
+              <input class="text-input" type="text" placeholder="e.g. 3 EUR, 1 cap"
+                     :value="row.otherNote || ''" :onchange="e => setStreetOther(row, e.target.value)">
+            </label>
             <div class="street-edit-actions">
               <button class="link-btn link-btn--sm" :if="row.duplicate === 'maybe' && !row.counted"
                       :onclick="toggleStreetCounted(row)">Different sale — count it</button>
@@ -835,17 +852,31 @@
       <span class="sheet-title">Choose the book</span>
       <button class="sheet-close" :onclick="closeStreetPicker()" aria-label="Close">✕</button>
     </div>
-    <input class="text-input" type="search" placeholder="Search all languages…"
+    <p class="street-picker-wrote">You wrote: <code :text="streetPickerWritten"></code></p>
+    <input class="text-input" type="search" placeholder="Filter by title…"
            :value="streetPickerQuery" :oninput="onStreetPickerInput">
+    <div class="street-picker-chips">
+      <button class="chip" :class="streetPickerLang === '' ? 'chip--dark' : ''" :onclick="setStreetPickerLang('')">All languages</button>
+      <button class="chip" :each="l in streetPickerLanguages()" :class="streetPickerLang === l ? 'chip--dark' : ''"
+              :onclick="setStreetPickerLang(l)" :text="langLabel(l)"></button>
+    </div>
+    <div class="street-picker-chips">
+      <button class="chip" :each="z in [['', 'All sizes'], ['4', 'Mahabig'], ['3', 'Big'], ['2', 'Medium'], ['1', 'Small'], ['other', 'Other']]"
+              :class="streetPickerSize === z[0] ? 'chip--dark' : ''" :onclick="setStreetPickerSize(z[0])" :text="z[1]"></button>
+      <span class="street-picker-gap"></span>
+      <button class="chip" :each="c in [['', 'Any cover'], ['S', 'Soft'], ['H', 'Hard']]"
+              :class="streetPickerCover === c[0] ? 'chip--dark' : ''" :onclick="setStreetPickerCover(c[0])" :text="c[1]"></button>
+    </div>
+    <div class="street-picker-count" :text="streetPickerResults.length + (streetPickerResults.length === 1 ? ' book' : ' books')"></div>
     <div class="street-picker-list">
-      <p class="empty-msg" :if="streetPickerResults.length === 0">No title matches — try fewer letters.</p>
+      <p class="empty-msg" :if="streetPickerResults.length === 0">No book matches these filters.</p>
       <button class="book-row street-picker-row" :each="book in streetPickerResults" :onclick="chooseStreetBook(book)">
         <span class="book-info">
           <span class="book-line">
             <span class="book-title" :text="book.title"></span>
             <span class="cover-pill" :if="book.coverPill" :class="coverPillClass(book.coverKey)" :text="book.coverPill"></span>
           </span>
-          <span class="book-meta"><span class="book-lang" :text="langLabel(book.language)"></span></span>
+          <span class="book-meta" :text="langLabel(book.language) + (book.sizeLabel ? ' · ' + book.sizeLabel : '')"></span>
         </span>
       </button>
     </div>
@@ -874,6 +905,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=20261101"></script>
+  <script type="module" src="js/app.js?v=20261102"></script>
 </body>
 </html>

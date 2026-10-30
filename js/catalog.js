@@ -3,8 +3,8 @@
    (localStorage cache fallback for offline).
 */
 
-import { CONFIG, CATEGORY_POINTS, SIZE_LABELS, SIZE_ORDER, COVER_LABELS, COVER_ORDER, COVER_PILLS, LANG_ORDER } from './config.js?v=20261101';
-import { DB } from './db.js?v=20261101';
+import { CONFIG, CATEGORY_POINTS, SIZE_LABELS, SIZE_ORDER, COVER_LABELS, COVER_ORDER, COVER_PILLS, LANG_ORDER } from './config.js?v=20261102';
+import { DB } from './db.js?v=20261102';
 
 // A "set" is a multi-volume boxed title. The catalog has no flag for it — the
 // convention is that the title says so. Whole-word match so "Sunset"/"Asset"
@@ -234,6 +234,30 @@ export const Catalog = {
       }))
       .sort((a, b) => a.title.localeCompare(b.title))
       .slice(0, 40);
+  },
+
+  // Browse-and-narrow for the Street notes picker: everything when nothing is
+  // set, then by title, language, size tier (or 'other' for size pending) and
+  // cover. Language order first, so a devotee's own language leads.
+  filter({ query = '', language = '', size = '', cover = '' } = {}) {
+    const q = _fold(query);
+    const langRank = l => {
+      const i = LANG_ORDER.findIndex(x => x.toLowerCase() === String(l).toLowerCase());
+      return i === -1 ? LANG_ORDER.length : i;
+    };
+    return Catalog.books
+      .filter(b => !b.is_stack)
+      .map(b => {
+        const cat = String(b.category || '');
+        return { ...b, coverKey: cat[0], coverPill: COVER_PILLS[cat[0]] || '', sizeKey: SIZE_LABELS[cat[1]] ? cat[1] : 'other' };
+      })
+      .filter(b => (!q || _fold(b.title).includes(q))
+        && (!language || b.language === language)
+        && (!size || b.sizeKey === size)
+        && (!cover || b.coverKey === cover))
+      .map(b => ({ ...b, sizeLabel: SIZE_LABELS[b.sizeKey] || '' }))
+      .sort((a, b) => (langRank(a.language) - langRank(b.language))
+        || String(a.language).localeCompare(String(b.language)) || a.title.localeCompare(b.title));
   },
 
   // ── localStorage helpers ────────────────────────────────
