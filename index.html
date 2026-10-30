@@ -7,8 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Sankirtan POS — ISKCON Montréal</title>
-  <link rel="stylesheet" href="css/tokens.css?v=20261031">
-  <link rel="stylesheet" href="css/style.css?v=20261031">
+  <link rel="stylesheet" href="css/tokens.css?v=20261101">
+  <link rel="stylesheet" href="css/style.css?v=20261101">
 </head>
 <body>
 
@@ -638,108 +638,99 @@
     </section>
 
     <!-- ───────────── STEP: STREET NOTES (review) ───────────── -->
-    <section class="step-section" :if="step === 'street-review'">
+    <!-- One dense row per sale; tapping a row opens its editor underneath.
+         Problems come first and fixing one moves on to the next. -->
+    <section class="step-section step-section--street-review" :if="step === 'street-review'">
 
-      <div class="street-counts">
-        <span class="street-count street-count--ready" :text="'✔ ' + streetCount('ready') + ' ready'"></span>
-        <span class="street-count street-count--check" :text="'⚠ ' + streetCount('check') + ' to check'"></span>
-        <span class="street-count street-count--fix" :text="'✖ ' + streetCount('fix') + ' to fix'"></span>
+      <div class="street-tabs">
+        <button class="street-tab" :each="t in streetTabs()"
+                :class="'street-tab--' + t.key + (streetFilter === t.key ? ' street-tab--on' : '')"
+                :onclick="setStreetFilter(t.key)" :text="t.label + ' · ' + t.count"></button>
       </div>
 
-      <div :each="row in streetCounted()" class="street-card" :class="'street-card--' + streetState(row)">
-        <div class="street-status" :text="streetLabel(row)"></div>
-
-        <div class="street-label">You wrote</div>
-        <div class="street-crops" :if="row.crops.length">
-          <img :each="src in row.crops" class="street-crop" :src="src" alt="">
+      <div class="street-table">
+        <div class="street-head" aria-hidden="true">
+          <span></span><span>You wrote</span><span>Book</span><span>Lang · cover</span><span>Qty</span><span>Money</span>
         </div>
-        <div class="street-written" :if="!row.crops.length" :text="row.written.join('  +  ')"></div>
-        <p class="street-merge" :if="row.mergeNote" :text="row.mergeNote"></p>
+        <p class="empty-msg" :if="streetVisibleRows().length === 0">Nothing here.</p>
 
-        <div class="street-label">Understood</div>
-        <div :each="b in row.books" class="street-book">
-          <div class="book-line" :if="b.bookId && streetTitle(b)">
-            <span class="book-title" :text="streetTitle(b)"></span>
-            <span class="cover-pill" :if="streetCoverPill(streetCover(b))"
-                  :class="coverPillClass(streetCover(b))" :text="streetCoverPill(streetCover(b))"></span>
-          </div>
-          <button class="btn btn-sm btn-outline-dark" :if="!b.bookId || !streetTitle(b)"
-                  :onclick="openStreetPicker(row, b)">Choose the book…</button>
+        <div :each="row in streetVisibleRows()" class="street-item">
+          <button class="street-row" :class="'street-row--' + streetState(row) + (streetOpenRow === row.id ? ' street-row--open' : '')"
+                  :onclick="toggleStreetRow(row)">
+            <span class="street-c-sym" :text="streetSym(row)"></span>
+            <span class="street-c-written" :text="row.written.join('  +  ')"></span>
+            <span class="street-c-book" :text="streetBooksText(row)"></span>
+            <span class="street-c-lang" :text="streetLangText(row)"></span>
+            <span class="street-c-qty" :text="streetQtyText(row)"></span>
+            <span class="street-c-money" :text="streetMoneyText(row)"></span>
+          </button>
 
-          <div class="street-pills" :if="streetTitle(b) && streetLanguages(b).length > 1">
-            <button class="lang-pill" :each="lang in streetLanguages(b)"
-                    :class="streetLangOn(b, lang) ? 'lang-pill--on' : ''"
-                    :onclick="pickStreetLanguage(row, b, lang)" :text="langLabel(lang)"></button>
-          </div>
-          <div class="street-pills" :if="streetTitle(b) && streetCovers(b).length > 1">
-            <button class="chip" :each="k in streetCovers(b)"
-                    :class="streetCover(b) === k ? 'chip--dark' : ''"
-                    :onclick="pickStreetCover(row, b, k)" :text="k === 'H' ? 'Hard' : 'Soft'"></button>
-          </div>
-
-          <div class="street-book-foot">
-            <div class="qty-controls">
-              <button class="qty-btn qty-btn--minus" :onclick="streetQty(row, b, -1)" aria-label="Remove one">−</button>
-              <span class="qty-input street-qty" :text="b.qty"></span>
-              <button class="qty-btn qty-btn--plus" :onclick="streetQty(row, b, 1)" aria-label="Add one">+</button>
+          <div class="street-edit" :if="streetOpenRow === row.id">
+            <div class="street-status" :class="'street-status--' + streetState(row)" :text="streetLabel(row)"></div>
+            <div class="street-crops" :if="row.crops.length">
+              <img :each="src in row.crops" class="street-crop" :src="src" alt="">
             </div>
-            <button class="link-btn link-btn--sm" :if="streetTitle(b)" :onclick="openStreetPicker(row, b)">Change book</button>
+            <p class="street-merge" :if="row.mergeNote" :text="row.mergeNote"></p>
+
+            <div :each="b in row.books" class="street-book">
+              <div class="book-line" :if="b.bookId && streetTitle(b)">
+                <span class="book-title" :text="streetTitle(b)"></span>
+                <span class="cover-pill" :if="streetCoverPill(streetCover(b))"
+                      :class="coverPillClass(streetCover(b))" :text="streetCoverPill(streetCover(b))"></span>
+              </div>
+              <div class="street-pills" :if="streetTitle(b) && streetLanguages(b).length > 1">
+                <button class="lang-pill" :each="lang in streetLanguages(b)"
+                        :class="streetLangOn(b, lang) ? 'lang-pill--on' : ''"
+                        :onclick="pickStreetLanguage(row, b, lang)" :text="langLabel(lang)"></button>
+              </div>
+              <div class="street-pills" :if="streetTitle(b) && streetCovers(b).length > 1">
+                <button class="chip" :each="k in streetCovers(b)"
+                        :class="streetCover(b) === k ? 'chip--dark' : ''"
+                        :onclick="pickStreetCover(row, b, k)" :text="k === 'H' ? 'Hard' : 'Soft'"></button>
+              </div>
+              <div class="street-book-foot">
+                <div class="qty-controls">
+                  <button class="qty-btn qty-btn--minus" :onclick="streetQty(row, b, -1)" aria-label="Remove one">−</button>
+                  <span class="qty-input street-qty" :text="b.qty"></span>
+                  <button class="qty-btn qty-btn--plus" :onclick="streetQty(row, b, 1)" aria-label="Add one">+</button>
+                </div>
+                <button class="btn btn-sm btn-outline-dark" :onclick="openStreetPicker(row, b)"
+                        :text="b.bookId && streetTitle(b) ? 'Change book' : 'Choose the book…'"></button>
+              </div>
+            </div>
+
+            <div class="street-other" :if="row.otherNote" :text="'Other: ' + row.otherNote"></div>
+            <div class="street-edit-actions">
+              <button class="link-btn link-btn--sm" :if="row.duplicate === 'maybe' && !row.counted"
+                      :onclick="toggleStreetCounted(row)">Different sale — count it</button>
+              <button class="link-btn link-btn--sm link-btn--dim" :if="row.duplicate === 'maybe' && !row.counted"
+                      :onclick="dismissStreetDuplicate(row)">Same sale — leave it out</button>
+              <button class="link-btn link-btn--sm" :if="!row.counted && row.duplicate !== 'maybe' && (row.books.length || row.payments.length)"
+                      :onclick="toggleStreetCounted(row)">Count it</button>
+              <button class="link-btn link-btn--sm link-btn--dim" :if="row.counted"
+                      :onclick="toggleStreetCounted(row)">Don't count this</button>
+            </div>
           </div>
         </div>
-
-        <div class="street-money" :text="streetMoneyText(row)"></div>
-        <div class="street-other" :if="row.otherNote" :text="'Other: ' + row.otherNote"></div>
-
-        <button class="link-btn link-btn--sm" :if="row.duplicate === 'maybe' && !row.counted"
-                :onclick="toggleStreetCounted(row)">It's a different sale — count it</button>
-        <button class="link-btn link-btn--sm link-btn--dim" :if="row.counted"
-                :onclick="toggleStreetCounted(row)">Don't count this</button>
       </div>
 
-      <div class="street-off" :if="streetOff().length > 0">
-        <button class="link-btn link-btn--sm link-btn--dim" :onclick="toggleStreetOff()"
-                :text="(streetOffOpen ? '▾ ' : '▸ ') + 'Not counted (' + streetOff().length + ')'"></button>
-        <div :if="streetOffOpen">
-          <div :each="row in streetOff()" class="street-off-row">
-            <span class="street-written" :text="row.written.join('  +  ')"></span>
-            <span class="street-off-reason" :text="row.reason || 'You left it out'"></span>
-            <button class="link-btn link-btn--sm" :if="row.books.length || row.payments.length"
-                    :onclick="toggleStreetCounted(row)">Count it</button>
+      <div class="totals-bar street-bar">
+        <button class="totals-summary" :onclick="openStreetMoney()" aria-label="Money and note">
+          <div class="totals-line">
+            <span class="totals-item" :text="streetBooks() + (streetBooks() === 1 ? ' book' : ' books')"></span>
           </div>
-        </div>
-      </div>
-
-      <div class="summary-card street-total">
-        <div class="street-total-books" :text="streetBooks() + (streetBooks() === 1 ? ' book' : ' books') + ' · ' + todayLabel"></div>
-        <div class="method-row" :each="m in ['Cash', 'Card', 'Other']">
-          <span class="method-label" :text="m"></span>
-          <div class="actual-input-wrapper method-input-wrap">
-            <span class="currency-prefix">$</span>
-            <input class="actual-input" type="text" inputmode="decimal" placeholder="0.00"
-                   onfocus="this.select()"
-                   :value="m === 'Cash' ? streetCash : m === 'Card' ? streetCard : streetOther"
-                   :oninput="e => onStreetMoney(e, m)">
+          <div class="totals-line">
+            <span class="totals-item totals-item--amt" :text="streetMoneyTotals()"></span>
           </div>
-        </div>
-        <label class="field-label">Note <span class="optional-tag">foreign money, gifts</span></label>
-        <textarea class="text-input note-input" rows="1" placeholder="e.g. 3 EUR, 1 cap"
-                  :value="streetNote" :oninput="onStreetNote"></textarea>
+          <div class="totals-saved" :class="streetBlocked() ? 'totals-saved--err' : ''"
+               :text="streetBlocked() ? streetBlocked() + (streetBlocked() === 1 ? ' line' : ' lines') + ' to answer first' : 'Tap to check money & note'"></div>
+        </button>
+        <button class="btn btn-primary btn-next" :onclick="submitStreet()"
+                :disabled="submitting || streetBlocked() > 0 || streetBooks() === 0">
+          <span class="spinner spinner--sm spinner--light" :if="submitting"></span>
+          <span :text="submitting ? 'Submitting…' : 'Submit'"></span>
+        </button>
       </div>
-
-      <div class="street-error" :if="streetBlocked() > 0"
-           :text="streetBlocked() + (streetBlocked() === 1 ? ' line needs' : ' lines need') + ' your answer before submitting.'"></div>
-
-      <div class="confirm-row confirm-row--block" :if="streetReplaceAsk">
-        <span class="confirm-text">This replaces the count you had started. Continue?</span>
-        <button class="btn btn-sm btn-outline-dark" :onclick="cancelStreetReplace()">No</button>
-        <button class="btn btn-sm btn-danger" :onclick="submitStreet()">Yes, replace</button>
-      </div>
-
-      <button class="btn btn-primary btn-submit" :if="!streetReplaceAsk" :onclick="submitStreet()"
-              :disabled="submitting || streetBlocked() > 0 || streetBooks() === 0">
-        <span class="spinner spinner--sm spinner--light" :if="submitting"></span>
-        <span :text="submitting ? 'Submitting…' : 'Submit ' + streetBooks() + (streetBooks() === 1 ? ' book' : ' books')"></span>
-      </button>
 
     </section>
 
@@ -799,6 +790,44 @@
     </div>
   </div>
 
+  <!-- ═══════════════════ STREET NOTES: MONEY & NOTE ═══════════════════ -->
+  <div class="sheet-backdrop" :if="streetMoneyOpen" :onclick="closeStreetMoney()"></div>
+  <div class="sheet" :if="streetMoneyOpen" role="dialog" aria-label="Money and note">
+    <div class="sheet-head">
+      <span class="sheet-title">Money &amp; note</span>
+      <button class="sheet-close" :onclick="closeStreetMoney()" aria-label="Close">✕</button>
+    </div>
+    <p class="street-hint">Added up from your notes. Change them to what you actually have.</p>
+    <div class="method-row" :each="m in ['Cash', 'Card', 'Other']">
+      <span class="method-label" :text="m"></span>
+      <div class="actual-input-wrapper method-input-wrap">
+        <span class="currency-prefix">$</span>
+        <input class="actual-input" type="text" inputmode="decimal" placeholder="0.00"
+               onfocus="this.select()"
+               :value="m === 'Cash' ? streetCash : m === 'Card' ? streetCard : streetOther"
+               :oninput="e => onStreetMoney(e, m)">
+      </div>
+    </div>
+    <label class="field-label">Note <span class="optional-tag">foreign money, gifts</span></label>
+    <textarea class="text-input note-input" rows="2" placeholder="e.g. 3 EUR, 1 cap"
+              :value="streetNote" :oninput="onStreetNote"></textarea>
+    <button class="btn btn-primary btn-block street-sheet-done" :onclick="closeStreetMoney()">Done</button>
+  </div>
+
+  <!-- ═══════════════════ STREET NOTES: REPLACE OPEN COUNT ═══════════════════ -->
+  <div class="sheet-backdrop" :if="streetReplaceAsk" :onclick="cancelStreetReplace()"></div>
+  <div class="sheet" :if="streetReplaceAsk" role="dialog" aria-label="Replace current count">
+    <div class="sheet-head">
+      <span class="sheet-title">Replace your open count?</span>
+      <button class="sheet-close" :onclick="cancelStreetReplace()" aria-label="Close">✕</button>
+    </div>
+    <p class="street-hint">You had started counting books by hand. Submitting these notes replaces that count.</p>
+    <div class="confirm-row confirm-row--block">
+      <button class="btn btn-sm btn-outline-dark" :onclick="cancelStreetReplace()">Keep my count</button>
+      <button class="btn btn-sm btn-danger" :onclick="submitStreet()">Replace and submit</button>
+    </div>
+  </div>
+
   <!-- ═══════════════════ STREET BOOK PICKER ═══════════════════ -->
   <div class="sheet-backdrop" :if="streetPickerFor" :onclick="closeStreetPicker()"></div>
   <div class="sheet street-picker" :if="streetPickerFor" role="dialog" aria-label="Choose the book">
@@ -845,6 +874,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=20261031"></script>
+  <script type="module" src="js/app.js?v=20261101"></script>
 </body>
 </html>

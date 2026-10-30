@@ -5,13 +5,13 @@
    The logged-in user is the distributor; sessions are attributed server-side.
 */
 
-import sprae from './vendor/sprae.js?v=20261031';
-import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261031';
-import { Catalog } from './catalog.js?v=20261031';
-import { Sessions } from './sessions.js?v=20261031';
-import { DB } from './db.js?v=20261031';
-import { auth } from './auth.js?v=20261031';
-import { Street, catalogBook } from './street.js?v=20261031';
+import sprae from './vendor/sprae.js?v=20261101';
+import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261101';
+import { Catalog } from './catalog.js?v=20261101';
+import { Sessions } from './sessions.js?v=20261101';
+import { DB } from './db.js?v=20261101';
+import { auth } from './auth.js?v=20261101';
+import { Street, catalogBook } from './street.js?v=20261101';
 
 // ── Module-level non-reactive ──────────────────────────────
 let _toastTimer       = null;
@@ -243,7 +243,9 @@ export const state = sprae(document.body, {
   streetOther:       '',
   streetMoneyEdited: false,
   streetNote:        '',
-  streetOffOpen:     false,
+  streetFilter:      'all',  // all | fix | check | ready | off
+  streetOpenRow:     null,   // id of the row whose editor is open
+  streetMoneyOpen:   false,
   streetReplaceAsk:  false,
   streetPickerFor:   null,   // { row, key } of the book being chosen
   streetPickerQuery: '',
@@ -1425,8 +1427,9 @@ export const state = sprae(document.body, {
       this.streetSteps       = [];
       this.streetRows        = Street.toRows(parsed.lines, crops);
       this.streetMoneyEdited = false;
-      this.streetOffOpen     = false;
       this.streetReplaceAsk  = false;
+      this.streetMoneyOpen   = false;
+      this._openFirstStreetProblem();
       this.streetNote        = Street.notes(this.streetRows);
       this._refreshStreetMoney();
       this.goto('street-review');
@@ -1476,8 +1479,29 @@ export const state = sprae(document.body, {
   // Rows are replaced, never mutated in place, so Sprae re-renders the card.
   // A JSON copy: structuredClone can't copy Sprae's reactive proxies.
   _patchStreetRow(id, fn) {
+    const before = this.streetRows.find(r => r.id === id);
+    const wasProblem = before && ['fix', 'check'].includes(Street.state(before));
     this.streetRows = this.streetRows.map(r => (r.id === id ? fn(JSON.parse(JSON.stringify(r))) : r));
     this._refreshStreetMoney();
+    const after = this.streetRows.find(r => r.id === id);
+    if (wasProblem && !['fix', 'check'].includes(Street.state(after))) this._advanceStreetProblem(id);
+  },
+
+  // Fixing a problem row moves straight on to the next one, so a devotee can
+  // answer every question without scrolling.
+  _advanceStreetProblem(id) {
+    const at = this.streetRows.findIndex(r => r.id === id);
+    const isProblem = r => ['fix', 'check'].includes(Street.state(r));
+    const next = this.streetRows.slice(at + 1).find(isProblem) || this.streetRows.find(isProblem);
+    if (next && this.streetFilter !== 'all' && Street.state(next) !== this.streetFilter) this.streetFilter = Street.state(next);
+    if (!next && this.streetVisibleRows().length === 0) this.streetFilter = 'all';
+    this.streetOpenRow = next ? next.id : null;
+  },
+
+  _openFirstStreetProblem() {
+    const first = ['fix', 'check'].find(st => this.streetCount(st) > 0);
+    this.streetFilter  = first || 'all';
+    this.streetOpenRow = first ? this.streetRows.find(r => Street.state(r) === first).id : null;
   },
 
   _patchStreetBook(rowId, key, fn) {
@@ -1487,17 +1511,68 @@ export const state = sprae(document.body, {
     });
   },
 
-  streetCounted() { return this.streetRows.filter(r => Street.state(r) !== 'off'); },
-  streetOff()     { return this.streetRows.filter(r => Street.state(r) === 'off'); },
   streetCount(state) { return this.streetRows.filter(r => Street.state(r) === state).length; },
   streetBlocked() { return this.streetRows.filter(r => Street.problem(r)).length; },
   streetBooks()   { return Street.bookCount(this.streetRows); },
   streetState(row) { return Street.state(row); },
   streetLabel(row) { return Street.label(row); },
 
+  streetTabs() {
+    const tabs = [['all', 'All'], ['fix', 'To fix'], ['check', 'To check'], ['ready', 'Ready'], ['off', 'Not counted']]
+      .map(([key, label]) => ({ key, label, count: key === 'all' ? this.streetRows.length : this.streetCount(key) }));
+    return tabs.filter(t => t.key === 'all' || t.count > 0);
+  },
+
+  setStreetFilter(key) {
+    this.streetFilter  = key;
+    this.streetOpenRow = null;
+  },
+
+  streetVisibleRows() {
+    return this.streetFilter === 'all' ? this.streetRows : this.streetRows.filter(r => Street.state(r) === this.streetFilter);
+  },
+
+  toggleStreetRow(row) {
+    this.streetOpenRow = this.streetOpenRow === row.id ? null : row.id;
+  },
+
+  streetSym(row) {
+    return { fix: '✖', check: '⚠', ready: '✔', off: '–' }[Street.state(row)];
+  },
+
+  streetBooksText(row) {
+    if (!row.books.length) return Street.state(row) === 'off' ? (row.reason || 'Left out') : 'No book';
+    return row.books.map(b => (b.qty > 1 ? b.qty + '× ' : '') + (catalogBook(b.bookId)?.title || 'Choose the book')).join('  +  ');
+  },
+
+  streetLangText(row) {
+    return row.books.map(b => Street.bookLine(b)).join(', ');
+  },
+
+  streetQtyText(row) {
+    const n = row.books.reduce((sum, b) => sum + b.qty, 0);
+    return n ? String(n) : '';
+  },
+
   streetMoneyText(row) {
-    const parts = row.payments.map(p => `$${(p.amount_cents / 100).toFixed(2)} ${p.method}`);
-    return parts.length ? parts.join(' · ') : 'No money';
+    const fmt = c => '$' + (c % 100 ? (c / 100).toFixed(2) : c / 100);
+    return row.payments.map(p => `${fmt(p.amount_cents)} ${p.method.toLowerCase()}`).join(' + ') || (row.otherNote ? 'other' : '—');
+  },
+
+  streetMoneyTotals() {
+    const cell = (label, v) => {
+      const c = _toCents(v);
+      return c ? `${label} $${c % 100 ? (c / 100).toFixed(2) : c / 100}` : '';
+    };
+    return [cell('Cash', this.streetCash), cell('Card', this.streetCard), cell('Other', this.streetOther)].filter(Boolean).join(' · ') || 'No money';
+  },
+
+  openStreetMoney()  { this.streetMoneyOpen = true; },
+  closeStreetMoney() { this.streetMoneyOpen = false; },
+
+  // A "maybe the same message" row the devotee confirms is a repeat.
+  dismissStreetDuplicate(row) {
+    this._patchStreetRow(row.id, r => ({ ...r, duplicate: '', reason: 'Same message on two screenshots' }));
   },
 
   streetTitle(b)  { return catalogBook(b.bookId)?.title || ''; },
@@ -1526,7 +1601,6 @@ export const state = sprae(document.body, {
     this.streetNote = Street.notes(this.streetRows);
   },
 
-  toggleStreetOff() { this.streetOffOpen = !this.streetOffOpen; },
   cancelStreetReplace() { this.streetReplaceAsk = false; },
 
   onStreetMoney(e, method) {

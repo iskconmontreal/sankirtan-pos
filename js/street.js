@@ -4,10 +4,12 @@
    from the screenshots, and derives the totals and what to learn on submit.
 */
 
-import { Catalog } from './catalog.js?v=20261031';
-import { COVER_PILLS } from './config.js?v=20261031';
+import { Catalog } from './catalog.js?v=20261101';
+import { COVER_PILLS } from './config.js?v=20261101';
 
 let _seq = 0;
+
+const LANG_CODES = { English: 'EN', French: 'FR', Spanish: 'ES' };
 
 export function catalogBook(id) {
   return Catalog.books.find(b => b.id === id) || null;
@@ -119,6 +121,15 @@ export const Street = {
     const cur = catalogBook(b.bookId);
     const pick = _editions(b).find(e => e.language === cur?.language && _coverKey(e) === key);
     return pick ? pick.id : b.bookId;
+  },
+
+  // Short "ES · Hard" for the table; "?" while the language is still to pick.
+  bookLine(b) {
+    const book = catalogBook(b.bookId);
+    if (!book) return '';
+    const lang = b.languageOpen && !b.langPicked ? '?' : (LANG_CODES[book.language] || String(book.language).slice(0, 2).toUpperCase());
+    const cover = { S: 'Soft', H: 'Hard', A: 'Audio', E: 'Ebook' }[_coverKey(book)] || '';
+    return cover ? `${lang} · ${cover}` : lang;
   },
 
   coverPill(key) {
