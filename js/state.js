@@ -5,13 +5,13 @@
    The logged-in user is the distributor; sessions are attributed server-side.
 */
 
-import sprae from './vendor/sprae.js?v=20261030';
-import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261030';
-import { Catalog } from './catalog.js?v=20261030';
-import { Sessions } from './sessions.js?v=20261030';
-import { DB } from './db.js?v=20261030';
-import { auth } from './auth.js?v=20261030';
-import { Street, catalogBook } from './street.js?v=20261030';
+import sprae from './vendor/sprae.js?v=20261031';
+import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261031';
+import { Catalog } from './catalog.js?v=20261031';
+import { Sessions } from './sessions.js?v=20261031';
+import { DB } from './db.js?v=20261031';
+import { auth } from './auth.js?v=20261031';
+import { Street, catalogBook } from './street.js?v=20261031';
 
 // ── Module-level non-reactive ──────────────────────────────
 let _toastTimer       = null;
@@ -19,6 +19,7 @@ let _confirmTimer     = null;
 // Screenshots and their OCR results stay out of reactive state: files and
 // line boxes are only needed to draw crops.
 let _streetFiles       = [];
+let _streetTicker      = null;
 
 // ── Helpers ────────────────────────────────────────────────
 function _todayLabel() {
@@ -234,6 +235,7 @@ export const state = sprae(document.body, {
   streetSteps:       [],
   streetStepAt:      0,
   streetStepFailed:  false,
+  streetElapsed:     0,      // seconds on the running step, so a long wait looks alive
   streetError:       '',
   streetRows:        [],
   streetCash:        '',
@@ -1402,10 +1404,13 @@ export const state = sprae(document.body, {
     this.streetError = '';
 
     const step = async work => {
+      this.streetElapsed = 0;
       const out = await work();
       this.streetStepAt += 1;
       return out;
     };
+    clearInterval(_streetTicker);
+    _streetTicker = setInterval(() => { this.streetElapsed += 1; }, 1000);
     try {
       if (needBooks) await step(() => this._loadBooks());
       let parsed, crops = null;
@@ -1428,8 +1433,13 @@ export const state = sprae(document.body, {
     } catch (err) {
       this.streetStepFailed = true;
       if (err.authExpired) { this._showLogin(); return; }
-      this.streetError = err.message || 'Could not read the notes.';
+      // fetch() itself failing (no status) means the connection dropped, not that
+      // the server refused: "Failed to fetch" tells a devotee nothing.
+      this.streetError = !err.status && /fetch|network|load failed/i.test(err.message || '')
+        ? 'The connection to the server was lost while it was working. Check your internet and try again.'
+        : err.message || 'Could not read the notes.';
     } finally {
+      clearInterval(_streetTicker);
       this.streetBusy = false;
     }
   },
@@ -1442,6 +1452,10 @@ export const state = sprae(document.body, {
 
   streetCurrentStep() {
     return this.streetSteps[this.streetStepAt]?.label || '';
+  },
+
+  streetStepLabel(s) {
+    return this.streetStepState(s.i) === 'run' && this.streetElapsed >= 3 ? `${s.label} · ${this.streetElapsed} s` : s.label;
   },
 
   // Back to the form after a failed read, notes and screenshots kept.
