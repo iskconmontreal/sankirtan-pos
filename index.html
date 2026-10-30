@@ -7,8 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Sankirtan POS — ISKCON Montréal</title>
-  <link rel="stylesheet" href="css/tokens.css?v=20261104">
-  <link rel="stylesheet" href="css/style.css?v=20261104">
+  <link rel="stylesheet" href="css/tokens.css?v=20261105">
+  <link rel="stylesheet" href="css/style.css?v=20261105">
 </head>
 <body>
 
@@ -770,13 +770,17 @@
             </div>
 
             <div class="sn-actions">
-              <button class="sn-btn sn-btn--filled" :disabled="!streetCanConfirm(row)"
-                      :onclick="confirmStreetRow(row)" :text="streetConfirmLabel(row)"></button>
-              <button class="sn-btn sn-btn--plain" :if="streetPending(row)" :onclick="undoStreetRow(row)">Undo Changes</button>
               <button class="sn-btn sn-btn--plain" :if="row.duplicate === 'maybe' && !row.counted" :onclick="toggleStreetCounted(row)">It's a Different Sale — Count It</button>
               <button class="sn-btn sn-btn--plain" :if="row.duplicate === 'maybe' && !row.counted" :onclick="dismissStreetDuplicate(row)">Same Sale — Leave It Out</button>
               <button class="sn-btn sn-btn--plain" :if="!row.counted && row.duplicate !== 'maybe' && (row.books.length || row.payments.length)" :onclick="toggleStreetCounted(row)">Count This Line</button>
               <button class="sn-btn sn-btn--destructive" :if="row.counted" :onclick="toggleStreetCounted(row)">Don't Count This Line</button>
+            </div>
+
+            <!-- Pinned to the bottom of the sheet / pane: never scrolled out of reach. -->
+            <div class="sn-detail-footer">
+              <button class="sn-btn sn-btn--plain" :if="streetPending(row)" :onclick="undoStreetRow(row)">Undo</button>
+              <button class="sn-btn sn-btn--filled" :disabled="!streetCanConfirm(row)"
+                      :onclick="confirmStreetRow(row)" :text="streetConfirmLabel(row)"></button>
             </div>
           </div>
         </aside>
@@ -972,6 +976,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=20261104"></script>
+  <script type="module" src="js/app.js?v=20261105"></script>
 </body>
 </html>
