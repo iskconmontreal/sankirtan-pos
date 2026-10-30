@@ -7,8 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Sankirtan POS — ISKCON Montréal</title>
-  <link rel="stylesheet" href="css/tokens.css?v=20261105">
-  <link rel="stylesheet" href="css/style.css?v=20261105">
+  <link rel="stylesheet" href="css/tokens.css?v=20261106">
+  <link rel="stylesheet" href="css/style.css?v=20261106">
 </head>
 <body>
 
@@ -699,6 +699,7 @@
               <button class="sn-text-btn" :onclick="closeStreetDetail()">Done</button>
             </header>
 
+            <div class="sn-col-a">
             <h4 class="sn-section">You wrote</h4>
             <div class="sn-group sn-group--padded">
               <img :each="src in row.crops" class="sn-crop" :src="src" alt="">
@@ -732,13 +733,19 @@
                   <span class="sn-option-label" :text="catalogBookFor(b) ? 'Choose another book…' : 'Choose a book…'"></span>
                   <span class="sn-row-chevron" :html="streetIcon('chevron')"></span>
                 </button>
-                <div class="sn-cell">
-                  <span class="sn-cell-text">Quantity</span>
-                  <div class="sn-stepper">
-                    <button :onclick="streetQty(row, b, -1)" aria-label="One less">−</button>
-                    <span :text="b.qty"></span>
-                    <button :onclick="streetQty(row, b, 1)" aria-label="One more">+</button>
-                  </div>
+              </div>
+            </div>
+            </div>
+
+            <div class="sn-col-b">
+            <h4 class="sn-section" :if="row.books.length">Quantity</h4>
+            <div class="sn-group" :if="row.books.length">
+              <div class="sn-cell" :each="b in row.books">
+                <span class="sn-cell-text sn-cell-text--short" :text="row.books.length > 1 ? (catalogBookFor(b)?.title || 'Book') : 'Books'"></span>
+                <div class="sn-stepper">
+                  <button :onclick="streetQty(row, b, -1)" aria-label="One less">−</button>
+                  <span :text="b.qty"></span>
+                  <button :onclick="streetQty(row, b, 1)" aria-label="One more">+</button>
                 </div>
               </div>
             </div>
@@ -774,6 +781,7 @@
               <button class="sn-btn sn-btn--plain" :if="row.duplicate === 'maybe' && !row.counted" :onclick="dismissStreetDuplicate(row)">Same Sale — Leave It Out</button>
               <button class="sn-btn sn-btn--plain" :if="!row.counted && row.duplicate !== 'maybe' && (row.books.length || row.payments.length)" :onclick="toggleStreetCounted(row)">Count This Line</button>
               <button class="sn-btn sn-btn--destructive" :if="row.counted" :onclick="toggleStreetCounted(row)">Don't Count This Line</button>
+            </div>
             </div>
 
             <!-- Pinned to the bottom of the sheet / pane: never scrolled out of reach. -->
@@ -976,6 +984,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=20261105"></script>
+  <script type="module" src="js/app.js?v=20261106"></script>
 </body>
 </html>

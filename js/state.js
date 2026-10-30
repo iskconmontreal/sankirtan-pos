@@ -5,13 +5,13 @@
    The logged-in user is the distributor; sessions are attributed server-side.
 */
 
-import sprae from './vendor/sprae.js?v=20261105';
-import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261105';
-import { Catalog } from './catalog.js?v=20261105';
-import { Sessions } from './sessions.js?v=20261105';
-import { DB } from './db.js?v=20261105';
-import { auth } from './auth.js?v=20261105';
-import { Street, catalogBook } from './street.js?v=20261105';
+import sprae from './vendor/sprae.js?v=20261106';
+import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261106';
+import { Catalog } from './catalog.js?v=20261106';
+import { Sessions } from './sessions.js?v=20261106';
+import { DB } from './db.js?v=20261106';
+import { auth } from './auth.js?v=20261106';
+import { Street, catalogBook } from './street.js?v=20261106';
 
 // ── Module-level non-reactive ──────────────────────────────
 let _toastTimer       = null;

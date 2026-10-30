@@ -2072,7 +2072,37 @@ body:has(.step-section--street-review) { background: #f2f2f7; }
 .sn-detail-footer .sn-btn--filled { flex: 1; }
 .sn-detail-footer .sn-btn--plain { min-height: 50px; }
 @media (min-width: 900px) {
-  .sn-detail-footer { margin: 24px -4px 0; padding-bottom: 12px; }
+  .sn-detail-footer { margin: 16px -4px 0; padding-bottom: 12px; }
+}
+
+/* Computer: the detail fits the pane without scrolling. Two columns (what was
+   written and the book on the left; quantity, money and other on the right)
+   and a denser rhythm, since a mouse doesn't need 44 pt targets. */
+.sn-cell-text--short { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 900px) {
+  .sn-detail-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    column-gap: 20px;
+    min-height: 100%;
+  }
+  .sn-detail-head, .sn-detail-footer { grid-column: 1 / -1; }
+  .sn-detail-footer { align-self: end; }
+  .sn-col-a, .sn-col-b { min-width: 0; }
+  .sn-detail .sn-section { margin: 14px 16px 5px; font-size: 12px; }
+  .sn-detail .sn-row, .sn-detail .sn-option, .sn-detail .sn-cell { min-height: 40px; padding-top: 7px; padding-bottom: 7px; }
+  .sn-detail .sn-option-label, .sn-detail .sn-cell-text, .sn-detail .sn-field, .sn-detail .sn-money-input, .sn-detail .sn-money-input input { font-size: 15px; }
+  .sn-detail .sn-group--padded { padding: 8px 16px; }
+  .sn-detail .sn-crop { max-height: 36px; }
+  .sn-detail .sn-detail-head { align-items: center; padding-top: 4px; }
+  .sn-detail .sn-detail-title { font-size: 20px; line-height: 26px; }
+  .sn-detail .sn-change { padding: 8px 16px; }
+  .sn-detail .sn-after { font-size: 15px; }
+  .sn-detail .sn-stepper button { height: 28px; width: 36px; }
+  .sn-detail .sn-actions { margin-top: 10px; gap: 0; align-items: flex-start; }
+  .sn-detail .sn-actions .sn-btn { min-height: 34px; padding: 0 4px; font-size: 15px; }
+  .sn-col-a .sn-group { max-height: calc(100dvh - var(--h-header) - 420px); overflow-y: auto; }
 }
 .sn-btn {
   display: inline-flex;
