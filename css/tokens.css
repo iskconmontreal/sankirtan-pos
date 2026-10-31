@@ -49,7 +49,7 @@
   /* Layout */
   --w-max:   34rem;   /* 544px — mobile-first centered column */
   --h-input: 2.75rem;
-  --h-header: 3.5rem;
+  --h-header: 2.75rem;
 
   /* Semantic tints */
   --c-white:          #fff;

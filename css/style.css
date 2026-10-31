@@ -25,14 +25,14 @@ body {
    HEADER
    ════════════════════════════════════════ */
 #app-header {
-  background: linear-gradient(135deg, var(--c-sankirtan-strong) 0%, var(--c-sankirtan-dark) 100%);
+  background: var(--c-sankirtan-strong);
   color: var(--c-surface);
   height: calc(var(--h-header) + env(safe-area-inset-top));
   padding-top: env(safe-area-inset-top);
   position: sticky;
   top: 0;
   z-index: 100;
-  box-shadow: 0 3px 10px rgba(0,0,0,0.30);
+  box-shadow: 0 1px 6px rgba(0,0,0,0.2);
   flex-shrink: 0;
 }
 
@@ -81,10 +81,10 @@ body {
 }
 
 .header-subtitle {
-  font-size: 0.68rem;
+  font-size: var(--f-xs);
   font-weight: 300;
   opacity: 0.78;
-  letter-spacing: 1px;
+  letter-spacing: 0.5px;
 }
 
 .header-avatar {
@@ -2017,7 +2017,7 @@ body:has(.step-section--street-review) { background: #f2f2f7; }
 @media (prefers-reduced-motion: reduce) { .sn-detail, .sn-sheet, .sn-backdrop { animation: none; } }
 
 .sn-grabber { width: 36px; height: 5px; margin: 6px auto 4px; border-radius: 3px; background: #c7c7cc; }
-.sn-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 12px 4px 0; }
+.sn-detail-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin: 0 -16px; padding: 12px 20px 8px; background: var(--sn-bg); border-bottom: .5px solid var(--sn-separator); }
 .sn-detail-heading { min-width: 0; }
 .sn-detail-status { display: block; font-size: 13px; font-weight: 600; color: var(--sn-secondary); }
 .sn-detail-status--ready { color: #248a3d; }
@@ -2099,7 +2099,7 @@ body:has(.step-section--street-review) { background: #f2f2f7; }
   .sn-detail .sn-option-label, .sn-detail .sn-cell-text, .sn-detail .sn-field, .sn-detail .sn-money-input, .sn-detail .sn-money-input input { font-size: 15px; }
   .sn-detail .sn-group--padded { padding: 8px 16px; }
   .sn-detail .sn-crop { max-height: 36px; }
-  .sn-detail .sn-detail-head { align-items: center; padding-top: 4px; }
+  .sn-detail .sn-detail-head { align-items: center; margin: 0 -4px; padding: 4px 8px 8px; }
   .sn-detail .sn-detail-title { font-size: 20px; line-height: 26px; }
   .sn-detail .sn-change { padding: 8px 16px; }
   .sn-detail .sn-after { font-size: 15px; }
