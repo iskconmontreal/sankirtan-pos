@@ -1859,7 +1859,7 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   color: var(--sn-label);
 }
-.step-section--street-review { padding-bottom: 120px; }
+.step-section--street-review { padding-bottom: 88px; }
 #app-main:has(.step-section--street-review) { max-width: 72rem; background: #f2f2f7; }
 body:has(.step-section--street-review) { background: #f2f2f7; }
 
@@ -2140,19 +2140,17 @@ body:has(.step-section--street-review) { background: #f2f2f7; }
   display: flex;
   align-items: center;
   gap: 10px;
-  flex-wrap: wrap;
-  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
   background: rgba(249, 249, 249, .85);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
   backdrop-filter: saturate(180%) blur(20px);
   border-top: .5px solid var(--sn-separator);
 }
-.sn-toolbar .sn-btn { min-height: 44px; font-size: 15px; padding: 0 16px; }
-.sn-totals { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; margin-right: auto; padding: 0; border: none; background: none; font-family: inherit; color: inherit; cursor: pointer; text-align: left; }
+.sn-toolbar .sn-btn { flex-shrink: 0; min-height: 44px; font-size: 15px; padding: 0 16px; }
+.sn-totals { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; margin-right: auto; padding: 0; border: none; background: none; font-family: inherit; color: inherit; cursor: pointer; text-align: left; }
 .sn-totals-books { font-size: 15px; font-weight: 600; }
-.sn-totals-money { font-size: 13px; color: var(--sn-secondary); }
-.sn-toolbar-note { order: 10; width: 100%; font-size: 13px; color: #c93400; }
-@media (min-width: 900px) { .sn-toolbar-note { order: 0; width: auto; } }
+.sn-totals-money { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--sn-secondary); }
+.sn-totals-money--blocked { color: #c93400; }
 
 /* Book picker */
 .sn-search { display: flex; align-items: center; gap: 6px; margin: 14px 0 10px; padding: 0 10px; height: 36px; border-radius: 10px; background: var(--sn-fill); }

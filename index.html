@@ -7,8 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Sankirtan POS — ISKCON Montréal</title>
-  <link rel="stylesheet" href="css/tokens.css?v=20261108">
-  <link rel="stylesheet" href="css/style.css?v=20261108">
+  <link rel="stylesheet" href="css/tokens.css?v=20261109">
+  <link rel="stylesheet" href="css/style.css?v=20261109">
 </head>
 <body>
 
@@ -798,11 +798,9 @@
       <footer class="sn-toolbar">
         <button class="sn-totals" :onclick="openStreetMoney()" aria-label="Money and note">
           <span class="sn-totals-books" :text="streetBooks() + (streetBooks() === 1 ? ' book' : ' books')"></span>
-          <span class="sn-totals-money" :text="streetMoneyTotals()"></span>
+          <span class="sn-totals-money" :class="streetBlockedReason() ? 'sn-totals-money--blocked' : ''"
+                :text="streetBlockedReason() || streetMoneyTotals()"></span>
         </button>
-        <span class="sn-toolbar-note" :if="streetBlockedReason()" :text="streetBlockedReason()"></span>
-        <button class="sn-btn sn-btn--tinted" :if="streetConfirmableCount() > 0" :onclick="askConfirmAllStreet()"
-                :text="'Confirm All (' + streetConfirmableCount() + ')'"></button>
         <button class="sn-btn sn-btn--filled" :onclick="submitStreet()"
                 :disabled="submitting || !!streetBlockedReason() || streetBooks() === 0">
           <span class="spinner spinner--sm spinner--light" :if="submitting"></span>
@@ -897,17 +895,6 @@
     </div>
   </div>
 
-  <!-- ═══════════════════ STREET NOTES: CONFIRM ALL ═══════════════════ -->
-  <div class="sn-backdrop sn-backdrop--modal" :if="streetConfirmAllAsk" :onclick="cancelConfirmAllStreet()"></div>
-  <div class="sn-sheet sn-sheet--alert" :if="streetConfirmAllAsk" role="alertdialog" aria-label="Confirm all">
-    <h2 class="sn-detail-title" :text="'Confirm ' + streetConfirmableCount() + (streetConfirmableCount() === 1 ? ' line?' : ' lines?')"></h2>
-    <p class="sn-footnote">Every change you made and every suggested edition will be applied. Lines without a book stay as they are.</p>
-    <div class="sn-actions">
-      <button class="sn-btn sn-btn--filled" :onclick="confirmAllStreet()">Confirm All</button>
-      <button class="sn-btn sn-btn--plain" :onclick="cancelConfirmAllStreet()">Cancel</button>
-    </div>
-  </div>
-
   <!-- ═══════════════════ STREET NOTES: REPLACE OPEN COUNT ═══════════════════ -->
   <div class="sn-backdrop sn-backdrop--modal" :if="streetReplaceAsk" :onclick="cancelStreetReplace()"></div>
   <div class="sn-sheet sn-sheet--alert" :if="streetReplaceAsk" role="alertdialog" aria-label="Replace current count">
@@ -984,6 +971,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=20261108"></script>
+  <script type="module" src="js/app.js?v=20261109"></script>
 </body>
 </html>

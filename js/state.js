@@ -5,13 +5,13 @@
    The logged-in user is the distributor; sessions are attributed server-side.
 */
 
-import sprae from './vendor/sprae.js?v=20261108';
-import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261108';
-import { Catalog } from './catalog.js?v=20261108';
-import { Sessions } from './sessions.js?v=20261108';
-import { DB } from './db.js?v=20261108';
-import { auth } from './auth.js?v=20261108';
-import { Street, catalogBook } from './street.js?v=20261108';
+import sprae from './vendor/sprae.js?v=20261109';
+import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261109';
+import { Catalog } from './catalog.js?v=20261109';
+import { Sessions } from './sessions.js?v=20261109';
+import { DB } from './db.js?v=20261109';
+import { auth } from './auth.js?v=20261109';
+import { Street, catalogBook } from './street.js?v=20261109';
 
 // ── Module-level non-reactive ──────────────────────────────
 let _toastTimer       = null;
@@ -245,7 +245,6 @@ export const state = sprae(document.body, {
   streetNote:        '',
   streetFilter:      'all',  // fix | check | ready | all
   streetSelected:    null,   // id of the line shown in the detail sheet / pane
-  streetConfirmAllAsk: false,
   streetMoneyOpen:   false,
   streetReplaceAsk:  false,
   streetPickerFor:   null,   // { row, key } of the book being chosen
@@ -1614,13 +1613,6 @@ export const state = sprae(document.body, {
 
   streetPending(row) { return row.books.some(b => b.pendingId); },
 
-  _streetConfirmable(row) {
-    if (!row.counted) return false;
-    return this.streetPending(row) || row.books.some(b => b.bookId && b.languageOpen && !b.langPicked);
-  },
-
-  streetConfirmableCount() { return this.streetRows.filter(r => this._streetConfirmable(r)).length; },
-
   _applyStreetRow(r) {
     return {
       ...r,
@@ -1652,19 +1644,6 @@ export const state = sprae(document.body, {
 
   undoStreetRow(row) {
     this._patchStreetRow(row.id, r => ({ ...r, books: r.books.map(b => ({ ...b, pendingId: null })) }));
-  },
-
-  askConfirmAllStreet()    { this.streetConfirmAllAsk = true; },
-  cancelConfirmAllStreet() { this.streetConfirmAllAsk = false; },
-
-  // Every staged choice and every suggested edition in one go. Lines with no
-  // book at all stay as they are: there is nothing to confirm there.
-  confirmAllStreet() {
-    this.streetRows = this.streetRows.map(r => (this._streetConfirmable(r) ? this._applyStreetRow(r) : r));
-    this.streetConfirmAllAsk = false;
-    this.streetFilter   = this.streetCount('fix') ? 'fix' : 'all';
-    this.streetSelected = null;
-    this._afterStreetChange();
   },
 
   // Why Submit is still disabled, in words; '' when it isn't.

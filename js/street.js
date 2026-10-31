@@ -4,8 +4,8 @@
    from the screenshots, and derives the totals and what to learn on submit.
 */
 
-import { Catalog } from './catalog.js?v=20261108';
-import { COVER_PILLS } from './config.js?v=20261108';
+import { Catalog } from './catalog.js?v=20261109';
+import { COVER_PILLS } from './config.js?v=20261109';
 
 let _seq = 0;
 
