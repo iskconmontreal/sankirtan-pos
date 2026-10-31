@@ -5,17 +5,20 @@
    The logged-in user is the distributor; sessions are attributed server-side.
 */
 
-import sprae from './vendor/sprae.js?v=20261109';
-import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261109';
-import { Catalog } from './catalog.js?v=20261109';
-import { Sessions } from './sessions.js?v=20261109';
-import { DB } from './db.js?v=20261109';
-import { auth } from './auth.js?v=20261109';
-import { Street, catalogBook } from './street.js?v=20261109';
+import sprae from './vendor/sprae.js?v=20261110';
+import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261110';
+import { Catalog } from './catalog.js?v=20261110';
+import { Sessions } from './sessions.js?v=20261110';
+import { DB } from './db.js?v=20261110';
+import { auth } from './auth.js?v=20261110';
+import { Street, catalogBook } from './street.js?v=20261110';
 
 // ── Module-level non-reactive ──────────────────────────────
 let _toastTimer       = null;
 let _confirmTimer     = null;
+// The draft as this tab last wrote or restored it, so a background save from a
+// stale tab can't overwrite a newer count saved by another tab.
+let _draftRaw         = null;
 // Screenshots and their OCR results stay out of reactive state: files and
 // line boxes are only needed to draw crops.
 let _streetFiles       = [];
@@ -334,6 +337,8 @@ export const state = sprae(document.body, {
       this.goto('books');
       return;
     }
+    // A saved count this screen never loaded (slow first load, another tab).
+    if (this._restoreDraft()) return;
 
     Sessions.clear();
     this._clearDraft();
@@ -436,10 +441,16 @@ export const state = sprae(document.body, {
   // ── Draft persistence (crash-proof in-progress count) ──
   // The in-progress count is mirrored to localStorage on every change so a page
   // reload or tab eviction (iOS Safari on screen-lock) can't wipe it. Per the
-  // safety rule, the draft is removed ONLY after a session is confirmed submitted
-  // to Goloka (see submitSession's success branch) — never on start/reset/offline.
+  // safety rule, the draft is removed ONLY once the session is recorded elsewhere
+  // (confirmed by Goloka, or queued in PENDING) or on the explicit "Clear count".
+  // `passive` is for lifecycle saves: they never overwrite another tab's draft.
 
-  _saveDraft() {
+  _saveDraft({ passive = false } = {}) {
+    if (passive) {
+      let stored = null;
+      try { stored = localStorage.getItem(CONFIG.STORAGE_KEYS.DRAFT); } catch (_) {}
+      if (stored !== null && stored !== _draftRaw) return;
+    }
     const draft = {
       step:             this.step,
       selectedLanguage: this.selectedLanguage,
@@ -454,7 +465,9 @@ export const state = sprae(document.body, {
       saved_at:         new Date().toISOString(),
     };
     try {
-      localStorage.setItem(CONFIG.STORAGE_KEYS.DRAFT, JSON.stringify(draft));
+      const raw = JSON.stringify(draft);
+      localStorage.setItem(CONFIG.STORAGE_KEYS.DRAFT, raw);
+      _draftRaw = raw;
       if (this.storageError) this.storageError = false;
     } catch (_) {
       this.storageError = true;   // fail loud — never lose a count silently
@@ -463,6 +476,7 @@ export const state = sprae(document.body, {
 
   _clearDraft() {
     try { localStorage.removeItem(CONFIG.STORAGE_KEYS.DRAFT); } catch (_) {}
+    _draftRaw = null;
   },
 
   // Surface archive save problems — pruning or failure must never be silent.
@@ -477,9 +491,9 @@ export const state = sprae(document.body, {
   // Restore a saved in-progress count after a reload/eviction. Returns true if a
   // draft with recorded books was recovered.
   _restoreDraft() {
-    let draft;
+    let draft, raw;
     try {
-      const raw = localStorage.getItem(CONFIG.STORAGE_KEYS.DRAFT);
+      raw = localStorage.getItem(CONFIG.STORAGE_KEYS.DRAFT);
       if (!raw) return false;
       draft = JSON.parse(raw);
     } catch (_) { return false; }
@@ -496,6 +510,7 @@ export const state = sprae(document.body, {
     }
 
     // Rehydrate the session into memory
+    _draftRaw = raw;
     Sessions.entries = draft.entries;
     if (draft.idempotencyKey) Sessions.idempotencyKey = draft.idempotencyKey;
 
@@ -870,6 +885,15 @@ export const state = sprae(document.body, {
       Sessions.savePending(payload, key, auth.userId);
       this.pendingCount = Sessions.getPending().length;
       this.isOffline    = true;
+      // Queued under this key, so books counted from here on need a fresh
+      // session — kept on the old key they'd be dropped as already recorded.
+      // Only once the queue write is confirmed; otherwise the draft is the copy.
+      if (Sessions.hasRecordOf(key)) {
+        Sessions.clear();
+        this._clearDraft();
+        this._syncTotals();
+        this._resetToLanding();
+      }
       if (err.authExpired) {
         // Session expired mid-submit: the count is queued under this user and
         // will flush automatically right after they sign back in.
@@ -1953,8 +1977,10 @@ export const state = sprae(document.body, {
     this.catalogLoading = false;
 
     // Recover any in-progress count that survived a reload / tab eviction
-    // (iOS Safari discards backgrounded tabs on screen-lock).
-    if (!this._restoreStreet()) this._restoreDraft();
+    // (iOS Safari discards backgrounded tabs on screen-lock). The count loads
+    // even under a street review, so submitting the review still asks to replace it.
+    this._restoreDraft();
+    this._restoreStreet();
 
     if (bookResult.source === 'cache') this.refreshCatalog();
     if (bookResult.source === 'empty') {
@@ -2005,10 +2031,10 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') { _autoSync(); state.refreshCatalog(); }
   // 'hidden' fires right before iOS Safari backgrounds/evicts the tab on
   // screen-lock — flush the in-progress count to disk before it can be lost.
-  else state._saveDraft();
+  else state._saveDraft({ passive: true });
 });
 // pagehide is the last reliable beat before the page is frozen/discarded.
-window.addEventListener('pagehide', () => state._saveDraft());
+window.addEventListener('pagehide', () => state._saveDraft({ passive: true }));
 
 // ── Visible viewport ───────────────────────────────────────
 // iOS leaves fixed-bottom elements behind the keyboard (the number pad has no

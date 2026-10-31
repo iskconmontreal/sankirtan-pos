@@ -4,7 +4,7 @@
    to the JWT, so there is no devotee picker and no shared write key.
 */
 
-import { CONFIG } from './config.js?v=20261109';
+import { CONFIG } from './config.js?v=20261110';
 
 const K = CONFIG.STORAGE_KEYS;
 
