@@ -4,8 +4,8 @@
    from the screenshots, and derives the totals and what to learn on submit.
 */
 
-import { Catalog } from './catalog.js?v=20261106';
-import { COVER_PILLS } from './config.js?v=20261106';
+import { Catalog } from './catalog.js?v=20261107';
+import { COVER_PILLS } from './config.js?v=20261107';
 
 let _seq = 0;
 
@@ -76,7 +76,7 @@ export const Street = {
     if (!row.counted) return 'off';
     const p = Street.problem(row);
     if (p.startsWith('Book')) return 'fix';
-    if (p || row.books.length === 0) return 'check';
+    if (p || (row.books.length === 0 && !row.moneyOk)) return 'check';
     return 'ready';
   },
 

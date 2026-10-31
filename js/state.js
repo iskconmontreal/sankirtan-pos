@@ -5,13 +5,13 @@
    The logged-in user is the distributor; sessions are attributed server-side.
 */
 
-import sprae from './vendor/sprae.js?v=20261106';
-import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261106';
-import { Catalog } from './catalog.js?v=20261106';
-import { Sessions } from './sessions.js?v=20261106';
-import { DB } from './db.js?v=20261106';
-import { auth } from './auth.js?v=20261106';
-import { Street, catalogBook } from './street.js?v=20261106';
+import sprae from './vendor/sprae.js?v=20261107';
+import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261107';
+import { Catalog } from './catalog.js?v=20261107';
+import { Sessions } from './sessions.js?v=20261107';
+import { DB } from './db.js?v=20261107';
+import { auth } from './auth.js?v=20261107';
+import { Street, catalogBook } from './street.js?v=20261107';
 
 // ── Module-level non-reactive ──────────────────────────────
 let _toastTimer       = null;
@@ -278,6 +278,11 @@ export const state = sprae(document.body, {
   },
 
   goBack() {
+    // With a sheet open, ← closes it: leaving the review would throw it away.
+    if (this.step === 'street-review' && this._streetSheetOpen()) {
+      if (!this._popSheet()) this.closeTopSheet();
+      return;
+    }
     const backMap = {
       books:       'landing',
       collection:  'books',
@@ -1505,11 +1510,12 @@ export const state = sprae(document.body, {
   // list itself only changes once the devotee has confirmed.
   _selectNextStreetProblem(id) {
     const at = this.streetRows.findIndex(r => r.id === id);
-    const isProblem = r => ['fix', 'check'].includes(Street.state(r));
+    const isProblem = r => r.id !== id && ['fix', 'check'].includes(Street.state(r));
     const next = this.streetRows.slice(at + 1).find(isProblem) || this.streetRows.find(isProblem);
     if (next && this.streetFilter !== 'all' && Street.state(next) !== this.streetFilter) this.streetFilter = Street.state(next);
     if (!next && this.streetVisibleRows().length === 0) this.streetFilter = 'all';
-    this.streetSelected = next ? next.id : null;
+    if (next) this.streetSelected = next.id;
+    else this.closeStreetDetail();
   },
 
   _openFirstStreetProblem() {
@@ -1556,8 +1562,38 @@ export const state = sprae(document.body, {
     return { fix: 'Nothing to fix.', check: 'Nothing to check.', ready: 'No line is ready yet.' }[this.streetFilter] || 'No lines.';
   },
 
-  selectStreetRow(row) { this.streetSelected = row.id; },
-  closeStreetDetail()  { this.streetSelected = null; },
+  selectStreetRow(row) {
+    if (!this.streetSelected && !this._streetWide()) this._pushSheet();
+    this.streetSelected = row.id;
+  },
+  closeStreetDetail() {
+    if (this._streetWide() || !this._popSheet()) this.streetSelected = null;
+  },
+
+  // ── Sheets and the phone's back button ──
+  // Each open sheet is a history entry, so Back closes it instead of leaving
+  // the site. Closing from the page goes through history.back() too, so the
+  // entries never pile up; popstate then closes whichever sheet is on top.
+
+  _streetWide() { return matchMedia('(min-width: 900px)').matches; },
+
+  _pushSheet() { history.pushState({ sheet: true }, ''); },
+
+  _popSheet() {
+    if (!history.state?.sheet) return false;
+    history.back();
+    return true;
+  },
+
+  _streetSheetOpen() {
+    return !!(this.streetPickerFor || this.streetMoneyOpen || (this.streetSelected && !this._streetWide()));
+  },
+
+  closeTopSheet() {
+    if (this.streetPickerFor) this.streetPickerFor = null;
+    else if (this.streetMoneyOpen) this.streetMoneyOpen = false;
+    else if (!this._streetWide()) this.streetSelected = null;
+  },
   streetSelectedRows() { return this.streetRows.filter(r => r.id === this.streetSelected); },
 
   streetIcon(name)       { return Street.icon(name); },
@@ -1596,9 +1632,10 @@ export const state = sprae(document.body, {
     };
   },
 
-  // Confirm on a line with nothing to answer simply moves on.
+  // Confirm on a line with nothing to answer simply moves on; on a money-only
+  // line it accepts the money as given with no book.
   confirmStreetRow(row) {
-    this._patchStreetRow(row.id, r => this._applyStreetRow(r));
+    this._patchStreetRow(row.id, r => ({ ...this._applyStreetRow(r), moneyOk: r.books.length === 0 }));
     this._selectNextStreetProblem(row.id);
   },
 
@@ -1654,8 +1691,13 @@ export const state = sprae(document.body, {
     return [cell('Cash', this.streetCash), cell('Card', this.streetCard), cell('Other', this.streetOther)].filter(Boolean).join(' · ') || 'No money';
   },
 
-  openStreetMoney()  { this.streetMoneyOpen = true; },
-  closeStreetMoney() { this.streetMoneyOpen = false; },
+  openStreetMoney() {
+    this._pushSheet();
+    this.streetMoneyOpen = true;
+  },
+  closeStreetMoney() {
+    if (!this._popSheet()) this.streetMoneyOpen = false;
+  },
 
   // A "maybe the same message" row the devotee confirms is a repeat.
   dismissStreetDuplicate(row) {
@@ -1790,6 +1832,7 @@ export const state = sprae(document.body, {
   // Opens on the whole catalog (in the row's language when known), so the
   // devotee can browse; the field and chips only narrow it.
   openStreetPicker(row, b) {
+    this._pushSheet();
     this.streetPickerFor     = { row: row.id, key: b.key };
     this.streetPickerWritten = row.written.join('  +  ');
     this.streetPickerQuery   = '';
@@ -1813,13 +1856,15 @@ export const state = sprae(document.body, {
 
   streetPickerLanguages() { return Catalog.languages(); },
 
-  closeStreetPicker() { this.streetPickerFor = null; },
+  closeStreetPicker() {
+    if (!this._popSheet()) this.streetPickerFor = null;
+  },
 
   // Staged like an edition: before → after shows until the devotee confirms.
   chooseStreetBook(book) {
     const { row, key } = this.streetPickerFor;
     this._patchStreetBook(row, key, x => ({ ...x, pendingId: book.id === x.bookId ? null : book.id }));
-    this.streetPickerFor = null;
+    this.closeStreetPicker();
   },
 
   streetPickerChosen(book) {
@@ -1975,6 +2020,7 @@ async function _autoSync() {
   try { await state.retryPending(); }
   finally { _autoSyncing = false; }
 }
+window.addEventListener('popstate', () => state.closeTopSheet());
 window.addEventListener('online', () => { _autoSync(); state.refreshCatalog(); });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') { _autoSync(); state.refreshCatalog(); }
@@ -1999,29 +2045,42 @@ window.visualViewport?.addEventListener('resize', _syncViewport);
 window.visualViewport?.addEventListener('scroll', _syncViewport);
 _syncViewport();
 
-// ── Home-screen app ────────────────────────────────────────
-// No browser chrome: pull down from the top to reload, like the header ↻.
-const PTR_THRESHOLD = 70;
+// ── Pull to reload ─────────────────────────────────────────
+// The browser's own pull-to-refresh is off (overscroll-behavior) because it
+// fired on any scroll that reached the top. This one only starts from a page
+// already at rest at the top, never inside a sheet or a scrolled panel.
+const PTR_THRESHOLD = 120;
 let _ptrStartY = null;
-if (state.isStandalone) {
-  document.addEventListener('touchstart', e => {
-    const canPull = window.scrollY <= 0 && !state.langSheetOpen && !state.summaryOpen
-      && !e.target.closest('input, textarea');
-    _ptrStartY = canPull ? e.touches[0].clientY : null;
-  }, { passive: true });
-  document.addEventListener('touchmove', e => {
-    if (_ptrStartY === null) return;
-    const armed = window.scrollY <= 0 && e.touches[0].clientY - _ptrStartY > PTR_THRESHOLD;
-    if (armed !== state.ptrArmed) state.ptrArmed = armed;
-  }, { passive: true });
-  document.addEventListener('touchend', () => {
-    const armed = state.ptrArmed;
-    _ptrStartY = null;
-    state.ptrArmed = false;
-    if (armed) state.reloadApp();
-  });
-  document.addEventListener('touchcancel', () => { _ptrStartY = null; state.ptrArmed = false; });
 
+function _insideScrolled(el) {
+  for (; el && el !== document.body; el = el.parentElement) {
+    if (el.scrollTop > 0) return true;
+  }
+  return false;
+}
+
+document.addEventListener('touchstart', e => {
+  const canPull = window.scrollY <= 0 && !state.langSheetOpen && !state.summaryOpen
+    && !state._streetSheetOpen()
+    && !e.target.closest('input, textarea, select, .sn-detail, .sn-sheet, .sheet')
+    && !_insideScrolled(e.target);
+  _ptrStartY = canPull ? e.touches[0].clientY : null;
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (_ptrStartY === null) return;
+  const armed = window.scrollY <= 0 && e.touches[0].clientY - _ptrStartY > PTR_THRESHOLD;
+  if (armed !== state.ptrArmed) state.ptrArmed = armed;
+}, { passive: true });
+document.addEventListener('touchend', () => {
+  const armed = state.ptrArmed;
+  _ptrStartY = null;
+  state.ptrArmed = false;
+  if (armed) state.reloadApp();
+});
+document.addEventListener('touchcancel', () => { _ptrStartY = null; state.ptrArmed = false; });
+
+// ── Home-screen app ────────────────────────────────────────
+if (state.isStandalone) {
   // iOS can leave the viewport shifted after the keyboard closes, so taps land
   // off the buttons they're aimed at; a 1px scroll nudge realigns it.
   document.addEventListener('focusout', e => {

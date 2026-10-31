@@ -8,6 +8,7 @@
 
 /* ── Base ── */
 html { scroll-behavior: smooth; }
+html, body { overscroll-behavior-y: none; }
 
 body {
   font-family: var(--f-sans);
@@ -1975,15 +1976,17 @@ body:has(.step-section--street-review) { background: #f2f2f7; }
 .sn-icon--chevron { stroke: #c4c4c7; }
 .sn-icon--check { stroke: var(--c-accent); }
 
-/* Detail: sheet on a phone, pane on a computer */
-.sn-backdrop { position: fixed; inset: 0; z-index: 300; background: rgba(0,0,0,.4); animation: sn-fade .25s ease; }
+/* Detail: sheet on a phone, pane on a computer. Phone sheets stop below the
+   app header so it stays readable; dvh, as vh counts the space behind
+   Android's URL bar and pushed the picker's Cancel off screen. */
+.sn-backdrop { position: fixed; inset: calc(var(--h-header) + env(safe-area-inset-top)) 0 0; z-index: 300; background: rgba(0,0,0,.4); animation: sn-fade .25s ease; }
 .sn-detail, .sn-sheet {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 310;
-  max-height: 92vh;
+  max-height: calc(100dvh - var(--h-header) - env(safe-area-inset-top) - 8px);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0 16px calc(24px + env(safe-area-inset-bottom));
@@ -1995,9 +1998,10 @@ body:has(.step-section--street-review) { background: #f2f2f7; }
 .sn-detail { padding-bottom: 0; }
 .sn-sheet { max-width: 40rem; margin: 0 auto; z-index: 330; }
 .sn-backdrop--modal { z-index: 320; }
-.sn-sheet--tall { height: 92vh; display: flex; flex-direction: column; }
+.sn-sheet--tall { height: calc(100dvh - var(--h-header) - env(safe-area-inset-top) - 8px); display: flex; flex-direction: column; }
 .sn-sheet--alert { padding-top: 22px; }
 @media (min-width: 900px) {
+  .sn-backdrop { top: 0; }
   .sn-backdrop:not(.sn-backdrop--modal) { display: none; }
   .sn-detail { position: static; z-index: auto; height: 100%; max-height: none; padding: 0 4px; border-radius: 0; box-shadow: none; background: none; animation: none; }
   .sn-detail .sn-grabber { display: none; }
