@@ -7,7 +7,7 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 /* ── Base ── */
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; touch-action: manipulation; }
 html, body { overscroll-behavior-y: none; }
 
 body {
@@ -465,7 +465,7 @@ body {
   border: none;
   background: none;
   font-family: inherit;
-  font-size: 0.844rem;
+  font-size: 1rem;
   color: var(--c-text);
   padding: 0;
 }
@@ -1829,7 +1829,7 @@ body {
 .street-intro { color: var(--c-text-dim); font-size: var(--f-sm); margin-bottom: var(--s-md); }
 .street-intro + .chip-row { margin-bottom: var(--s-lg); }
 .street-hint { color: var(--c-text-dim); font-size: var(--f-sm); margin-bottom: var(--s-sm); }
-.street-textarea { min-height: 12rem; resize: vertical; line-height: 1.5; font-family: var(--f-mono); font-size: var(--f-sm); }
+.street-textarea { min-height: 12rem; resize: vertical; line-height: 1.5; font-family: var(--f-mono); font-size: var(--f-md); }
 .street-file { cursor: pointer; }
 .street-file input { display: none; }
 
@@ -2057,7 +2057,7 @@ body:has(.step-section--street-review) { background: #f2f2f7; }
 
 .sn-money-input { display: inline-flex; align-items: center; gap: 2px; flex: 1; font-size: 17px; color: var(--sn-secondary); }
 .sn-money-input input { width: 100%; min-width: 3rem; border: none; background: none; font: inherit; font-size: 17px; color: var(--sn-label); outline: none; }
-.sn-select { border: none; background: var(--sn-fill); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 15px; color: var(--sn-label); }
+.sn-select { border: none; background: var(--sn-fill); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 16px; color: var(--sn-label); }
 .sn-field { width: 100%; border: none; background: none; font: inherit; font-size: 17px; color: var(--sn-label); outline: none; resize: none; }
 
 .sn-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 24px; }

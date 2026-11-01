@@ -3,8 +3,8 @@
    (localStorage cache fallback for offline).
 */
 
-import { CONFIG, CATEGORY_POINTS, SIZE_LABELS, SIZE_ORDER, COVER_LABELS, COVER_ORDER, COVER_PILLS, LANG_ORDER } from './config.js?v=20261110';
-import { DB } from './db.js?v=20261110';
+import { CONFIG, CATEGORY_POINTS, SIZE_LABELS, SIZE_ORDER, COVER_LABELS, COVER_ORDER, COVER_PILLS, LANG_ORDER } from './config.js?v=20261111';
+import { DB } from './db.js?v=20261111';
 
 // A "set" is a multi-volume boxed title. The catalog has no flag for it — the
 // convention is that the title says so. Whole-word match so "Sunset"/"Asset"
@@ -15,6 +15,9 @@ const SET_TITLE_RE = /\bsets?\b/i;
 const _fold = (s) => String(s || '')
   .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .toLowerCase().trim();
+
+// Search words: "bhagavad gita" and "Bhagavad-gītā" fold to the same words.
+const _words = (s) => _fold(s).split(/[^a-z0-9]+/).filter(Boolean);
 
 // Books → picker rows: title-sorted, qty zeroed (state.js re-hydrates the qtys).
 const _rows = (books) => books
@@ -113,6 +116,11 @@ export const Catalog = {
     });
   },
 
+  // A stack has no language of its own: it speaks its components' language.
+  languageOf(book) {
+    return book?.is_stack ? Catalog._stackLangs(book).join('/') : (book?.language || '');
+  },
+
   // Resolve a stack's component books (each item is { book_id }).
   _stackComponents(stack) {
     return (stack.items || [])
@@ -158,13 +166,14 @@ export const Catalog = {
       const cat = book.category || '';
       const coverKey = cat[0];
       const size = parseInt(cat[1], 10);
+      const isDigital = coverKey === 'A' || coverKey === 'E';
       if (SET_TITLE_RE.test(book.title || '')) {
         sets.push(book);
-      } else if (book.exclude_from_bbt || !COVER_LABELS[coverKey] || !SIZE_LABELS[size]) {
+      } else if (book.exclude_from_bbt || !COVER_LABELS[coverKey] || (!isDigital && !SIZE_LABELS[size])) {
         const key = COVER_LABELS[coverKey] ? coverKey : '?';
         if (!other[key]) other[key] = [];
         other[key].push(book);
-      } else if (coverKey === 'A' || coverKey === 'E') {
+      } else if (isDigital) {
         if (!digital[coverKey]) digital[coverKey] = [];
         digital[coverKey].push(book);
       } else {
@@ -186,7 +195,8 @@ export const Catalog = {
         }))),
       }));
 
-    // Digital covers span tiers 1–4, so there is no single header point value.
+    // Digital covers span tiers 1–4 (or none yet), so there is no single header
+    // point value; a pending tier still sits with the other audiobooks.
     // Placed after the reorderable size groups, before the trailing blocks.
     for (const c of ['A', 'E']) if (digital[c]) {
       groups.push({ sizeKey: c === 'A' ? 'audio' : 'ebundle', label: COVER_LABELS[c], points: null, books: _rows(digital[c]) });
@@ -219,26 +229,32 @@ export const Catalog = {
 
   // Search every language at once — a devotee looking for "gita" wants the
   // French and Spanish editions too, whatever the language filter says.
-  // Accent-insensitive so "gita" matches "Gītā" and "bhagavad" matches "Bhagavad-gītā".
+  // Word by word over title, cover and language, accent- and hyphen-insensitive,
+  // so "bhagavad gita", "gita audio" and "gita audio french" all find a match.
   search(query) {
-    const q = _fold(query);
-    if (!q) return [];
+    const q = _words(query);
+    if (!q.length) return [];
     return Catalog.books
-      .filter(b => _fold(b.title).includes(q))
+      .filter(b => {
+        const cover = b.is_stack ? 'stack' : COVER_LABELS[String(b.category || '')[0]];
+        const hay = _words(`${b.title} ${cover || ''} ${Catalog.languageOf(b)}`);
+        return q.every(w => hay.some(h => h.includes(w)));
+      })
       .map(b => ({
         ...b,
         qty: 0,
         stock: b.is_stack ? Catalog._stackStock(b) : b.stock,
-        coverKey: String(b.category || '')[0],
-        coverPill: COVER_PILLS[String(b.category || '')[0]] || '',
+        coverKey: b.is_stack ? '' : String(b.category || '')[0],
+        coverPill: b.is_stack ? '' : COVER_PILLS[String(b.category || '')[0]] || '',
       }))
       .sort((a, b) => a.title.localeCompare(b.title))
       .slice(0, 40);
   },
 
   // Browse-and-narrow for the Street notes picker: everything when nothing is
-  // set, then by title, language, size tier (or 'other' for size pending) and
-  // cover. Language order first, so a devotee's own language leads.
+  // set, then by title, language, size tier (or 'other' for size pending and
+  // stacks) and cover ('stack' for stacks). Language order first, so a
+  // devotee's own language leads.
   filter({ query = '', language = '', size = '', cover = '' } = {}) {
     const q = _fold(query);
     const langRank = l => {
@@ -246,13 +262,13 @@ export const Catalog = {
       return i === -1 ? LANG_ORDER.length : i;
     };
     return Catalog.books
-      .filter(b => !b.is_stack)
       .map(b => {
+        if (b.is_stack) return { ...b, language: Catalog.languageOf(b), coverKey: 'stack', coverPill: 'STACK', sizeKey: 'other' };
         const cat = String(b.category || '');
         return { ...b, coverKey: cat[0], coverPill: COVER_PILLS[cat[0]] || '', sizeKey: SIZE_LABELS[cat[1]] ? cat[1] : 'other' };
       })
       .filter(b => (!q || _fold(b.title).includes(q))
-        && (!language || b.language === language)
+        && (!language || (b.language || '').split('/').includes(language))
         && (!size || b.sizeKey === size)
         && (!cover || b.coverKey === cover))
       .map(b => ({ ...b, sizeLabel: SIZE_LABELS[b.sizeKey] || '' }))

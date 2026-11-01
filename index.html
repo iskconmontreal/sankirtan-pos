@@ -7,8 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Sankirtan POS — ISKCON Montréal</title>
-  <link rel="stylesheet" href="css/tokens.css?v=20261110">
-  <link rel="stylesheet" href="css/style.css?v=20261110">
+  <link rel="stylesheet" href="css/tokens.css?v=20261111">
+  <link rel="stylesheet" href="css/style.css?v=20261111">
 </head>
 <body>
 
@@ -721,7 +721,7 @@
                 </div>
                 <div :if="streetEditions(b).length > 1">
                   <div class="sn-cell-caption"
-                       :text="b.languageOpen && !b.langPicked ? 'The language wasn\'t written — which edition?' : 'Edition'"></div>
+                       :text="streetEditionCaption(b)"></div>
                   <button class="sn-option" :each="e in streetEditions(b)" :onclick="pickStreetEdition(row, b, e.id)">
                     <span class="sn-option-check" :html="streetEditionChosen(b, e.id) ? streetIcon('check') : ''"></span>
                     <span class="sn-option-label" :text="e.label"></span>
@@ -929,7 +929,7 @@
                 :value="z[0]" :selected="streetPickerSize === z[0]" :text="z[1]"></option>
       </select>
       <select class="sn-select sn-select--pill" :onchange="e => onStreetPickerSelect(e, 'Cover')">
-        <option :each="c in [['', 'Any cover'], ['S', 'Soft'], ['H', 'Hard']]"
+        <option :each="c in [['', 'Any cover'], ['S', 'Soft'], ['H', 'Hard'], ['A', 'Audiobook'], ['E', 'Ebook + audio'], ['stack', 'Stack']]"
                 :value="c[0]" :selected="streetPickerCover === c[0]" :text="c[1]"></option>
       </select>
     </div>
@@ -971,6 +971,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=20261110"></script>
+  <script type="module" src="js/app.js?v=20261111"></script>
 </body>
 </html>

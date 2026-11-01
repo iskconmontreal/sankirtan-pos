@@ -4,8 +4,8 @@
    from the screenshots, and derives the totals and what to learn on submit.
 */
 
-import { Catalog } from './catalog.js?v=20261110';
-import { COVER_PILLS } from './config.js?v=20261110';
+import { Catalog } from './catalog.js?v=20261111';
+import { COVER_PILLS } from './config.js?v=20261111';
 
 let _seq = 0;
 
@@ -16,7 +16,12 @@ export function catalogBook(id) {
 }
 
 function _coverKey(book) {
-  return String(book?.category || '')[0] || '';
+  return book?.is_stack ? '' : String(book?.category || '')[0] || '';
+}
+
+// "stack" with no size written: no book yet, the stacks offered as editions.
+function _stackSizeOpen(b) {
+  return !catalogBook(b.bookId) && b.alternatives.length > 0 && b.alternatives.every(id => catalogBook(id)?.is_stack);
 }
 
 // The current book plus the same work in other languages and covers.
@@ -64,7 +69,9 @@ export const Street = {
   // What still blocks submit on a counted row, in plain words.
   problem(row) {
     if (!row.counted) return '';
-    if (row.books.some(b => !catalogBook(b.bookId))) return 'Book not recognised — choose it';
+    const missing = row.books.filter(b => !catalogBook(b.bookId));
+    if (missing.some(b => !_stackSizeOpen(b))) return 'Book not recognised — choose it';
+    if (missing.length) return 'Stack size not written — pick one';
     if (row.books.some(b => b.languageOpen && !b.langPicked)) return 'Language not written — pick one';
     return '';
   },
@@ -89,7 +96,7 @@ export const Street = {
   // "English · Bhagavad-gita · Soft"; langLabel is state's label helper.
   editionText(book, langLabel) {
     if (!book) return 'No book chosen';
-    return [langLabel(book.language), book.title, Street.coverWord(book)].filter(Boolean).join(' · ');
+    return [langLabel(Catalog.languageOf(book)), book.title, Street.coverWord(book)].filter(Boolean).join(' · ');
   },
 
   // The detail header: what the line still needs, in plain words.
@@ -98,7 +105,7 @@ export const Street = {
     if (s === 'off') return 'Not counted — ' + (row.reason || 'you left it out');
     if (s === 'fix') return 'Book not recognised';
     if (row.duplicate === 'maybe' && !row.counted) return 'Maybe the same message as on another screenshot';
-    if (s === 'check') return Street.problem(row) ? 'Language not written' : 'Money with no book';
+    if (s === 'check') return Street.problem(row).split(' — ')[0] || 'Money with no book';
     const learned = row.books.length > 0 && row.books.every(b => b.learned && b.bookId === b.origBookId);
     return learned ? 'Ready · learned from earlier' : 'Ready';
   },
@@ -118,8 +125,11 @@ export const Street = {
   },
 
   coverWord(book) {
-    return { S: 'Soft', H: 'Hard', A: 'Audio', E: 'Ebook' }[_coverKey(book)] || '';
+    if (book?.is_stack) return 'Stack';
+    return { S: 'Soft', H: 'Hard', A: 'Audio', E: 'Ebook + audio' }[_coverKey(book)] || '';
   },
+
+  stackSizeOpen: _stackSizeOpen,
 
   newKey() {
     return 'p' + (++_seq);
@@ -129,7 +139,8 @@ export const Street = {
   bookLine(b) {
     const book = catalogBook(b.bookId);
     if (!book) return '';
-    const lang = b.languageOpen && !b.langPicked ? '?' : (LANG_CODES[book.language] || String(book.language).slice(0, 2).toUpperCase());
+    const language = Catalog.languageOf(book);
+    const lang = b.languageOpen && !b.langPicked ? '?' : (LANG_CODES[language] || language.slice(0, 2).toUpperCase());
     const cover = Street.coverWord(book);
     return cover ? `${lang} · ${cover}` : lang;
   },
@@ -155,17 +166,19 @@ export const Street = {
   },
 
   bookCount(rows) {
-    return rows.reduce((n, r) => n + (r.counted ? r.books.reduce((m, b) => m + b.qty, 0) : 0), 0);
+    const per = b => catalogBook(b.bookId)?.books_per_unit || 1;
+    return rows.reduce((n, r) => n + (r.counted ? r.books.reduce((m, b) => m + b.qty * per(b), 0) : 0), 0);
   },
 
-  // What the devotee confirmed. A language they picked themselves isn't learned:
-  // the text didn't say it, so remembering it would make the next guess for them.
+  // What the devotee confirmed. A language or stack size they picked themselves
+  // isn't learned: the text didn't say it, so remembering it would make the next
+  // guess for them.
   learnExamples(rows) {
     const out = [];
     for (const r of rows) {
       if (!r.counted) continue;
       for (const b of r.books) {
-        if (!b.written || !b.bookId || b.languageOpen) continue;
+        if (!b.written || !b.bookId || b.languageOpen || _stackSizeOpen({ ...b, bookId: b.origBookId })) continue;
         out.push({ written: b.written, book_id: b.bookId, corrected: b.bookId !== b.origBookId });
       }
     }

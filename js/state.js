@@ -5,13 +5,13 @@
    The logged-in user is the distributor; sessions are attributed server-side.
 */
 
-import sprae from './vendor/sprae.js?v=20261110';
-import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261110';
-import { Catalog } from './catalog.js?v=20261110';
-import { Sessions } from './sessions.js?v=20261110';
-import { DB } from './db.js?v=20261110';
-import { auth } from './auth.js?v=20261110';
-import { Street, catalogBook } from './street.js?v=20261110';
+import sprae from './vendor/sprae.js?v=20261111';
+import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261111';
+import { Catalog } from './catalog.js?v=20261111';
+import { Sessions } from './sessions.js?v=20261111';
+import { DB } from './db.js?v=20261111';
+import { auth } from './auth.js?v=20261111';
+import { Street, catalogBook } from './street.js?v=20261111';
 
 // ── Module-level non-reactive ──────────────────────────────
 let _toastTimer       = null;
@@ -1717,8 +1717,14 @@ export const state = sprae(document.body, {
   streetEditions(b) {
     return Street.editions(b).map(e => ({
       id: e.id,
-      label: `${this.langLabel(e.language)} · ${e.title} · ${Street.coverWord(e)}`,
+      label: Street.editionText(e, this.langLabel.bind(this)),
     }));
+  },
+
+  streetEditionCaption(b) {
+    if (b.languageOpen && !b.langPicked) return 'The language wasn\'t written — which edition?';
+    if (Street.stackSizeOpen(b)) return 'The size wasn\'t written — which stack?';
+    return 'Edition';
   },
 
   // The edition that will be used: the staged one, else the current one.
@@ -1839,7 +1845,7 @@ export const state = sprae(document.body, {
     this.streetPickerFor     = { row: row.id, key: b.key };
     this.streetPickerWritten = row.written.join('  +  ');
     this.streetPickerQuery   = '';
-    this.streetPickerLang    = catalogBook(b.bookId)?.language || '';
+    this.streetPickerLang    = Catalog.languageOf(catalogBook(b.bookId)).split('/')[0];
     this.streetPickerSize    = '';
     this.streetPickerCover   = '';
     this._runStreetPicker();
