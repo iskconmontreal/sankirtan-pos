@@ -1772,6 +1772,8 @@ body {
   width: calc(100vw - 32px);
   animation: toastIn 0.3s ease forwards;
 }
+body:has(.totals-bar) .toast { bottom: calc(96px + var(--vv-bottom, 0px) + env(safe-area-inset-bottom)); }
+.kb-open body:has(.totals-bar) .toast { bottom: calc(96px + var(--vv-bottom, 0px)); }
 @keyframes toastIn {
   from { transform: translateY(20px) scale(0.95); opacity: 0; }
   to   { transform: translateY(0)    scale(1);    opacity: 1; }

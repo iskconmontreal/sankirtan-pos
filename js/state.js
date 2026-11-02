@@ -5,13 +5,13 @@
    The logged-in user is the distributor; sessions are attributed server-side.
 */
 
-import sprae from './vendor/sprae.js?v=20261111';
-import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261111';
-import { Catalog } from './catalog.js?v=20261111';
-import { Sessions } from './sessions.js?v=20261111';
-import { DB } from './db.js?v=20261111';
-import { auth } from './auth.js?v=20261111';
-import { Street, catalogBook } from './street.js?v=20261111';
+import sprae from './vendor/sprae.js?v=20261112';
+import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261112';
+import { Catalog } from './catalog.js?v=20261112';
+import { Sessions } from './sessions.js?v=20261112';
+import { DB } from './db.js?v=20261112';
+import { auth } from './auth.js?v=20261112';
+import { Street, catalogBook } from './street.js?v=20261112';
 
 // ── Module-level non-reactive ──────────────────────────────
 let _toastTimer       = null;
@@ -2046,14 +2046,41 @@ window.addEventListener('pagehide', () => state._saveDraft({ passive: true }));
 // iOS leaves fixed-bottom elements behind the keyboard (the number pad has no
 // Done key), which hid the totals bar and its Next button while keying in.
 // Bottom-anchored UI follows --vv-bottom: the keyboard's height, or 0.
+// iOS reports stale viewport numbers after a home-screen app resumes or
+// rotates (WebKit 218983) and updates innerHeight a beat after the keyboard
+// event (WebKit 226689), so the offset only applies while a field can type,
+// implausible readings count as 0, and every viewport change re-syncs.
+let _vvBottom = -1;
+function _typing() {
+  const el = document.activeElement;
+  if (!el) return false;
+  if (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable) return true;
+  return el.tagName === 'INPUT' && !/^(button|checkbox|radio|submit|reset|file|range|color)$/.test(el.type);
+}
 function _syncViewport() {
   const vv = window.visualViewport;
-  const kb = vv && vv.scale <= 1.01 ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0;
+  let kb = 0;
+  if (vv && _typing() && vv.scale <= 1.01 && vv.height >= 150) {
+    kb = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop));
+    if (kb > innerHeight * 0.6) kb = 0;
+  }
+  if (kb === _vvBottom) return;
+  _vvBottom = kb;
   document.documentElement.style.setProperty('--vv-bottom', kb + 'px');
   document.documentElement.classList.toggle('kb-open', kb > 0);
 }
+function _syncViewportSoon() {
+  _syncViewport();
+  for (const ms of [50, 300, 600]) setTimeout(_syncViewport, ms);
+}
 window.visualViewport?.addEventListener('resize', _syncViewport);
 window.visualViewport?.addEventListener('scroll', _syncViewport);
+window.addEventListener('resize', _syncViewport);
+window.addEventListener('orientationchange', _syncViewportSoon);
+window.addEventListener('pageshow', _syncViewportSoon);
+document.addEventListener('focusin', _syncViewportSoon);
+document.addEventListener('focusout', _syncViewportSoon);
+document.addEventListener('visibilitychange', _syncViewportSoon);
 _syncViewport();
 
 // ── Pull to reload ─────────────────────────────────────────
