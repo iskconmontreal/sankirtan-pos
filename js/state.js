@@ -5,16 +5,19 @@
    The logged-in user is the distributor; sessions are attributed server-side.
 */
 
-import sprae from './vendor/sprae.js?v=20261112';
-import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261112';
-import { Catalog } from './catalog.js?v=20261112';
-import { Sessions } from './sessions.js?v=20261112';
-import { DB } from './db.js?v=20261112';
-import { auth } from './auth.js?v=20261112';
-import { Street, catalogBook } from './street.js?v=20261112';
+import sprae from './vendor/sprae.js?v=20261113';
+import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261113';
+import { Catalog } from './catalog.js?v=20261113';
+import { Sessions } from './sessions.js?v=20261113';
+import { DB } from './db.js?v=20261113';
+import { auth } from './auth.js?v=20261113';
+import { Street, catalogBook } from './street.js?v=20261113';
 
 // ── Module-level non-reactive ──────────────────────────────
 let _toastTimer       = null;
+let _headerTaps       = 0;
+let _headerTapAt      = 0;
+const BUILD           = new URL(import.meta.url).searchParams.get('v');
 let _confirmTimer     = null;
 // The draft as this tab last wrote or restored it, so a background save from a
 // stale tab can't overwrite a newer count saved by another tab.
@@ -277,6 +280,10 @@ export const state = sprae(document.body, {
     this.prevStep = this.step;
     this.step     = step;
     window.scrollTo(0, 0);
+    try {
+      if (step === 'books' || step === 'collection') localStorage.setItem(CONFIG.STORAGE_KEYS.LAST_STEP, step);
+      else localStorage.removeItem(CONFIG.STORAGE_KEYS.LAST_STEP);
+    } catch (_) {}
   },
 
   goBack() {
@@ -1973,6 +1980,8 @@ export const state = sprae(document.body, {
       return;
     }
     this.userName = auth.displayName();
+    let lastStep = null;
+    try { lastStep = localStorage.getItem(CONFIG.STORAGE_KEYS.LAST_STEP); } catch (_) {}
     this.goto('landing');
 
     // Cached catalog first, so the draft is back before the landing screen can be
@@ -1987,6 +1996,8 @@ export const state = sprae(document.body, {
     // even under a street review, so submitting the review still asks to replace it.
     this._restoreDraft();
     this._restoreStreet();
+    // A reload from the list comes back to the list, counted books or not.
+    if (this.step === 'landing' && (lastStep === 'books' || lastStep === 'collection')) this.startSession();
 
     if (bookResult.source === 'cache') this.refreshCatalog();
     if (bookResult.source === 'empty') {
@@ -2003,6 +2014,32 @@ export const state = sprae(document.body, {
     }
 
     this.loadHomeStats();   // not awaited — the home screen fills in as it lands
+  },
+
+  // Five quick taps on the title: viewport numbers for debugging the phone, as
+  // a plain alert so they can be screenshotted.
+  headerTap() {
+    const now = Date.now();
+    _headerTaps = now - _headerTapAt < 400 ? _headerTaps + 1 : 1;
+    _headerTapAt = now;
+    if (_headerTaps < 5) return;
+    _headerTaps = 0;
+    const vv  = window.visualViewport;
+    const cs  = getComputedStyle(document.documentElement);
+    const bar = document.querySelector('.totals-bar');
+    const r   = bar && bar.getBoundingClientRect();
+    alert([
+      `build ${BUILD}`,
+      `standalone ${this.isStandalone}`,
+      `screen ${screen.width}×${screen.height}`,
+      `inner ${innerWidth}×${innerHeight}  client ${document.documentElement.clientHeight}`,
+      `vv ${vv ? `${Math.round(vv.height)} top ${Math.round(vv.offsetTop)} scale ${vv.scale.toFixed(2)}` : 'none'}`,
+      `safe-area top ${cs.getPropertyValue('--sat').trim()} bottom ${cs.getPropertyValue('--sab').trim()}`,
+      `vv-bottom ${cs.getPropertyValue('--vv-bottom').trim() || '0px'}  kb-open ${document.documentElement.classList.contains('kb-open')}`,
+      `books ${this.totalBooks}  step ${this.step}  scrollY ${Math.round(scrollY)}  doc ${document.documentElement.scrollHeight}`,
+      `bar ${r ? `top ${Math.round(r.top)} bottom ${Math.round(r.bottom)} h ${Math.round(r.height)}` : 'absent'}`,
+      navigator.userAgent,
+    ].join('\n'));
   },
 
   // Initials for the header avatar: first letters of the display name. "+" splits

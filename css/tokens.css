@@ -1,6 +1,8 @@
 /* tokens.css — Sankirtan POS design system (saffron variant of mandir tokens) */
 
 :root {
+  --sat: env(safe-area-inset-top);
+  --sab: env(safe-area-inset-bottom);
   /* Color — warm, temple-inspired; saffron accent for sankirtan */
   --c-bg:       #faf9f7;
   --c-surface:  #ffffff;
