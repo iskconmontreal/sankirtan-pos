@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>Sankirtan POS — ISKCON Montréal</title>
   <link rel="stylesheet" href="css/tokens.css?v=20261113">
-  <link rel="stylesheet" href="css/style.css?v=20261113">
+  <link rel="stylesheet" href="css/style.css?v=20261127">
 </head>
 <body>
 
@@ -148,7 +148,7 @@
             <div class="stat-tile-value" :text="myPointsYear"></div>
             <div class="stat-tile-label">points</div>
           </div>
-          <div class="stat-tile">
+          <div class="stat-tile" :hidden="!leaderboardOn">
             <div class="stat-tile-value" :text="myRank > 0 ? '#' + myRank : '—'"></div>
             <div class="stat-tile-label">this year</div>
           </div>
@@ -193,7 +193,7 @@
         <div :if="repushStatus" class="home-note" :text="repushStatus"></div>
 
         <div class="home-nav">
-          <button class="btn-nav" :onclick="gotoLeaderboard()">Leaderboard</button>
+          <button class="btn-nav" :hidden="!leaderboardOn" :onclick="gotoLeaderboard()">Leaderboard</button>
           <button class="btn-nav" :onclick="logout()">Sign out</button>
         </div>
 
@@ -971,6 +971,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=20261113"></script>
+  <script type="module" src="js/app.js?v=20261127"></script>
 </body>
 </html>

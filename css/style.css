@@ -268,7 +268,8 @@ body {
 /* ── Stat tiles ── */
 .stat-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   gap: var(--s-sm);
 }
 
@@ -386,7 +387,8 @@ body {
 /* ── Home nav ── */
 .home-nav {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   gap: var(--s-sm);
 }
 

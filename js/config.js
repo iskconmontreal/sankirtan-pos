@@ -20,6 +20,7 @@ export const CONFIG = {
     LANGUAGE:      'sankirtan_language',   // last language filter, restored on load
     SIZE_ORDER:    'sankirtan_size_order', // 'desc' (Mahabig first) | 'asc'
     LB_VIEW:       'sankirtan_lb_view',    // leaderboard: 'group' | 'individual'
+    LEADERBOARD:   'sankirtan_leaderboard', // 'on' | 'off', the admin switch as last read
   },
 };
 

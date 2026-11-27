@@ -6,10 +6,10 @@
 */
 
 import sprae from './vendor/sprae.js?v=20261113';
-import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261113';
+import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261127';
 import { Catalog } from './catalog.js?v=20261113';
 import { Sessions } from './sessions.js?v=20261113';
-import { DB } from './db.js?v=20261113';
+import { DB } from './db.js?v=20261127';
 import { auth } from './auth.js?v=20261113';
 import { Street, catalogBook } from './street.js?v=20261113';
 
@@ -123,6 +123,11 @@ function _monthRange(offset) {
   };
 }
 
+function _readLeaderboardOn() {
+  try { return localStorage.getItem(CONFIG.STORAGE_KEYS.LEADERBOARD) === 'on'; }
+  catch (_) { return false; }
+}
+
 function _readView() {
   try { return localStorage.getItem(CONFIG.STORAGE_KEYS.LB_VIEW) === 'individual' ? 'individual' : 'group'; }
   catch (_) { return 'group'; }
@@ -201,6 +206,7 @@ export const state = sprae(document.body, {
   confirmCollected: '',
 
   // Leaderboard
+  leaderboardOn:       _readLeaderboardOn(),   // hidden until the admin switch is known
   leaderboardPeriod:   'month',
   leaderboardRows:     [],      // rendered rows, derived from the raw ones by the active view
   leaderboardRawRows:  [],      // as returned by the API, groups still folded
@@ -1072,7 +1078,16 @@ export const state = sprae(document.body, {
 
   // ── Leaderboard ────────────────────────────────────────
 
+  async loadLeaderboardSwitch() {
+    let res;
+    try { res = await DB.getOrgSettings(); } catch (_) { return; }
+    this.leaderboardOn = res.sankirtan_leaderboard !== false;
+    try { localStorage.setItem(CONFIG.STORAGE_KEYS.LEADERBOARD, this.leaderboardOn ? 'on' : 'off'); } catch (_) {}
+    if (!this.leaderboardOn && this.step === 'leaderboard') this.goto('landing');
+  },
+
   gotoLeaderboard() {
+    if (!this.leaderboardOn) return;
     this.goto('leaderboard');
     this.loadLeaderboard();
   },
@@ -2014,6 +2029,7 @@ export const state = sprae(document.body, {
     }
 
     this.loadHomeStats();   // not awaited — the home screen fills in as it lands
+    this.loadLeaderboardSwitch();
   },
 
   // Five quick taps on the title: viewport numbers for debugging the phone, as
@@ -2071,7 +2087,7 @@ async function _autoSync() {
 window.addEventListener('popstate', () => state.closeTopSheet());
 window.addEventListener('online', () => { _autoSync(); state.refreshCatalog(); });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') { _autoSync(); state.refreshCatalog(); }
+  if (document.visibilityState === 'visible') { _autoSync(); state.refreshCatalog(); state.loadLeaderboardSwitch(); }
   // 'hidden' fires right before iOS Safari backgrounds/evicts the tab on
   // screen-lock — flush the in-progress count to disk before it can be lost.
   else state._saveDraft({ passive: true });

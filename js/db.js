@@ -200,6 +200,12 @@ export const DB = {
     return resp.json();
   },
 
+  // GET /api/org-settings — public; carries the admin's leaderboard switch.
+  async getOrgSettings() {
+    const resp = await _request('/api/org-settings', { cache: 'no-store' });
+    return resp.json();
+  },
+
   // GET /api/sankirtan/leaderboard?period=month — from/to narrow it to an
   // explicit window (a past month) and take precedence over the period.
   async getLeaderboard(period = 'month', { from, to } = {}) {
