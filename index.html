@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>Sankirtan POS — ISKCON Montréal</title>
   <link rel="stylesheet" href="css/tokens.css?v=20261113">
-  <link rel="stylesheet" href="css/style.css?v=20261127">
+  <link rel="stylesheet" href="css/style.css?v=20261129">
 </head>
 <body>
 
@@ -138,8 +138,8 @@
           <span>Import your WhatsApp notes — paste or screenshots</span>
         </button>
 
-        <!-- Own standing. Zeroes until the two GETs land, or offline. -->
-        <div class="stat-row">
+        <!-- Own standing, hidden with the leaderboard. Zeroes until the two GETs land, or offline. -->
+        <div class="stat-row" :hidden="!leaderboardOn">
           <div class="stat-tile">
             <div class="stat-tile-value" :text="myBooksYear"></div>
             <div class="stat-tile-label">books this year</div>
@@ -148,7 +148,7 @@
             <div class="stat-tile-value" :text="myPointsYear"></div>
             <div class="stat-tile-label">points</div>
           </div>
-          <div class="stat-tile" :hidden="!leaderboardOn">
+          <div class="stat-tile">
             <div class="stat-tile-value" :text="myRank > 0 ? '#' + myRank : '—'"></div>
             <div class="stat-tile-label">this year</div>
           </div>
