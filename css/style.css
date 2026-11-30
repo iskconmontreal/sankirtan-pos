@@ -1947,6 +1947,7 @@ body:has(.step-section--street-review) { background: #f2f2f7; }
   border-radius: 12px;
   overflow: hidden;
 }
+.sn-group--add { margin-top: 16px; }
 .sn-group--padded { padding: 12px 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .sn-empty { margin: 40px 0; text-align: center; color: var(--sn-secondary); font-size: 15px; }
 

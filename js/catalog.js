@@ -3,8 +3,8 @@
    (localStorage cache fallback for offline).
 */
 
-import { CONFIG, CATEGORY_POINTS, SIZE_LABELS, SIZE_ORDER, COVER_LABELS, COVER_ORDER, COVER_PILLS, LANG_ORDER } from './config.js?v=20261129';
-import { DB } from './db.js?v=20261129';
+import { CONFIG, CATEGORY_POINTS, SIZE_LABELS, SIZE_ORDER, COVER_LABELS, COVER_ORDER, COVER_PILLS, LANG_ORDER } from './config.js?v=20261130';
+import { DB } from './db.js?v=20261130';
 
 // A "set" is a multi-volume boxed title. The catalog has no flag for it — the
 // convention is that the title says so. Whole-word match so "Sunset"/"Asset"

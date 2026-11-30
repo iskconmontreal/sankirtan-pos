@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>Sankirtan POS — ISKCON Montréal</title>
   <link rel="stylesheet" href="css/tokens.css?v=20261113">
-  <link rel="stylesheet" href="css/style.css?v=20261129">
+  <link rel="stylesheet" href="css/style.css?v=20261130">
 </head>
 <body>
 
@@ -694,6 +694,12 @@
               <span class="sn-row-chevron" :html="streetIcon('chevron')"></span>
             </button>
           </div>
+
+          <div class="sn-group sn-group--add">
+            <button class="sn-option sn-option--link" :onclick="addStreetRow()">
+              <span class="sn-option-label">Add a Line</span>
+            </button>
+          </div>
         </div>
 
         <div class="sn-backdrop" :if="streetSelected" :onclick="closeStreetDetail()"></div>
@@ -980,6 +986,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=20261129"></script>
+  <script type="module" src="js/app.js?v=20261130"></script>
 </body>
 </html>

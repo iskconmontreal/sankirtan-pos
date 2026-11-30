@@ -4,8 +4,8 @@
    from the screenshots, and derives the totals and what to learn on submit.
 */
 
-import { Catalog } from './catalog.js?v=20261129';
-import { COVER_PILLS } from './config.js?v=20261129';
+import { Catalog } from './catalog.js?v=20261130';
+import { COVER_PILLS } from './config.js?v=20261130';
 
 let _seq = 0;
 
@@ -66,6 +66,28 @@ export const Street = {
       .sort((a, b) => (rank[a.serverStatus] - rank[b.serverStatus]) || (a.order - b.order));
   },
 
+  // A line the devotee adds by hand. The id comes from the rows themselves:
+  // the counter restarts after a reload.
+  newRow(rows) {
+    const id = rows.reduce((max, r) => Math.max(max, r.id), 0) + 1;
+    return {
+      id,
+      order: rows.length,
+      added: true,
+      serverStatus: 'fix',
+      reason: '', mergeNote: '', otherNote: '',
+      counted: true,
+      duplicate: '',
+      written: ['Added by hand'],
+      crops: [],
+      payments: [],
+      books: [{
+        key: `${id}:0`, bookId: null, origBookId: null, qty: 1, written: '',
+        languageOpen: false, langPicked: false, alternatives: [], learned: false,
+      }],
+    };
+  },
+
   // What still blocks submit on a counted row, in plain words.
   problem(row) {
     if (!row.counted) return '';
@@ -103,7 +125,7 @@ export const Street = {
   statusText(row) {
     const s = Street.state(row);
     if (s === 'off') return 'Not counted — ' + (row.reason || 'you left it out');
-    if (s === 'fix') return 'Book not recognised';
+    if (s === 'fix') return row.added ? 'Choose a book' : 'Book not recognised';
     if (row.duplicate === 'maybe' && !row.counted) return 'Maybe the same message as on another screenshot';
     if (s === 'check') return Street.problem(row).split(' — ')[0] || 'Money with no book';
     const learned = row.books.length > 0 && row.books.every(b => b.learned && b.bookId === b.origBookId);

@@ -6,12 +6,12 @@
 */
 
 import sprae from './vendor/sprae.js?v=20261113';
-import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261129';
-import { Catalog } from './catalog.js?v=20261129';
-import { Sessions } from './sessions.js?v=20261129';
-import { DB } from './db.js?v=20261129';
-import { auth } from './auth.js?v=20261129';
-import { Street, catalogBook } from './street.js?v=20261129';
+import { CONFIG, LANG_LABELS, COVER_PILLS, PAYMENT_METHODS, PRIMARY_PAYMENT_COUNT, ANCHOR_LANGUAGES } from './config.js?v=20261130';
+import { Catalog } from './catalog.js?v=20261130';
+import { Sessions } from './sessions.js?v=20261130';
+import { DB } from './db.js?v=20261130';
+import { auth } from './auth.js?v=20261130';
+import { Street, catalogBook } from './street.js?v=20261130';
 
 // ── Module-level non-reactive ──────────────────────────────
 let _toastTimer       = null;
@@ -1860,6 +1860,15 @@ export const state = sprae(document.body, {
     this.streetSelected    = null;
     this.goto('street-review');
     return true;
+  },
+
+  // A book the notes missed: a new line, opened on the book list.
+  addStreetRow() {
+    const row = Street.newRow(this.streetRows);
+    this.streetRows = [...this.streetRows, row];
+    this._afterStreetChange();
+    this.selectStreetRow(row);
+    this.openStreetPicker(row, row.books[0]);
   },
 
   // Opens on the whole catalog (in the row's language when known), so the
