@@ -319,6 +319,7 @@ export const state = sprae(document.body, {
 
   headerSub() {
     if (this.step === 'books')      return this.userName;
+    if (this.step === 'collection' && this.totalBooks === 0) return `${this.userName} · donation only`;
     if (this.step === 'collection') return `${this.userName} · ${this.totalBooks} ${this.totalBooks === 1 ? 'book' : 'books'} · ${this.totalPoints} pts`;
     if (this.step === 'street' || this.step === 'street-review') return this.userName;
     return 'ISKCON Montréal';
@@ -502,7 +503,7 @@ export const state = sprae(document.body, {
   },
 
   // Restore a saved in-progress count after a reload/eviction. Returns true if a
-  // draft with recorded books was recovered.
+  // draft with recorded books, or a donation with no book, was recovered.
   _restoreDraft() {
     let draft, raw;
     try {
@@ -510,7 +511,9 @@ export const state = sprae(document.body, {
       if (!raw) return false;
       draft = JSON.parse(raw);
     } catch (_) { return false; }
-    if (!draft || !Array.isArray(draft.entries) || draft.entries.length === 0) return false;
+    if (!draft || !Array.isArray(draft.entries)) return false;
+    const hasMoney = Object.values(draft.methodDollars || {}).some(v => _toCents(v) > 0);
+    if (draft.entries.length === 0 && !hasMoney) return false;
 
     // If this draft's session is already recorded somewhere durable (queued in
     // PENDING or archived after a confirmed submit), restoring it would resurrect
@@ -723,7 +726,6 @@ export const state = sprae(document.body, {
   // ── Collection ─────────────────────────────────────────
 
   gotoCollection() {
-    if (this.totalBooks === 0) return;
     this._syncCollected();
     this._saveDraft();
     this.goto('collection');
@@ -848,12 +850,11 @@ export const state = sprae(document.body, {
 
     this._syncCollected();
 
-    if (this.totalBooks === 0) {
-      this._showToast('Count at least one book before submitting.');
+    // Goloka takes books with no money, or money with no book, but not neither.
+    if (this.totalBooks === 0 && this.collectedCents === 0) {
+      this._showToast('Count a book or enter the donation amount.');
       return;
     }
-
-    // $0 is allowed: goloka accepts a session with no payment lines.
 
     // One payment line per method with a positive amount; collected_cents is
     // derived server-side as the sum of these lines.
@@ -875,7 +876,7 @@ export const state = sprae(document.body, {
     const key = Sessions.getIdempotencyKey();
 
     this.submitting = true;
-    const booksSubmitted = this.totalBooks;
+    const what = this.totalBooks > 0 ? `${this.totalBooks} book(s)` : 'Donation';
     try {
       const result = await DB.postSession(payload, key);
       // Archive the acked session (payload + key kept on-device forever) so the
@@ -889,7 +890,7 @@ export const state = sprae(document.body, {
       this.lastDevotee      = this.userName;
       this.goto('confirm');
       this._startConfirmCountdown();
-      this._showToast(`✓ ${booksSubmitted} book(s) registered in Goloka — copy kept on this device.`);
+      this._showToast(`✓ ${what} registered in Goloka — copy kept on this device.`);
       // Refresh catalog so next session sees the decremented stock.
       Catalog.loadBooks(true).then(() => this._refreshLanguages());
       this.loadHomeStats();   // the submission just changed rank, streak and totals
@@ -911,15 +912,15 @@ export const state = sprae(document.body, {
         // Session expired mid-submit: the count is queued under this user and
         // will flush automatically right after they sign back in.
         this.pendingError = '';
-        this._showToast(`✗ Signed out — ${booksSubmitted} book(s) kept SAFE on this device. Sign in to submit.`);
+        this._showToast(`✗ Signed out — ${what} kept SAFE on this device. Sign in to submit.`);
         this._showLogin();
       } else if (err.status) {
         // "Server said no" (status set) vs "network down" (no status).
         this.pendingError = `${err.message} (HTTP ${err.status})`;
-        this._showToast(`✗ Goloka rejected the session: ${err.message} — ${booksSubmitted} book(s) kept SAFE on this device.`);
+        this._showToast(`✗ Goloka rejected the session: ${err.message} — ${what} kept SAFE on this device.`);
       } else {
         this.pendingError = '';
-        this._showToast(`✗ Goloka unreachable — ${booksSubmitted} book(s) kept SAFE on this device. Will resubmit automatically.`);
+        this._showToast(`✗ Goloka unreachable — ${what} kept SAFE on this device. Will resubmit automatically.`);
       }
     }
     this.submitting = false;
@@ -1582,6 +1583,7 @@ export const state = sprae(document.body, {
   streetCount(state) { return this.streetRows.filter(r => Street.state(r) === state).length; },
   streetBlocked() { return this.streetRows.filter(r => Street.problem(r)).length; },
   streetBooks()   { return Street.bookCount(this.streetRows); },
+  streetMoneyCents() { return _toCents(this.streetCash) + _toCents(this.streetCard) + _toCents(this.streetOther); },
   streetState(row) { return Street.state(row); },
 
   // Segmented control: always the same four segments, so it never shifts.
@@ -1917,8 +1919,8 @@ export const state = sprae(document.body, {
       this._showToast('Fix the lines marked ✖ and pick the missing languages first.');
       return;
     }
-    if (Street.bookCount(this.streetRows) === 0) {
-      this._showToast('Nothing to submit — count at least one book.');
+    if (Street.bookCount(this.streetRows) === 0 && this.streetMoneyCents() === 0) {
+      this._showToast('Nothing to submit — count a book or enter the money.');
       return;
     }
     const openCount = Sessions.getTotalBooks() > 0 && !Sessions.hasRecordOf(Sessions.getIdempotencyKey());

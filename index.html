@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>Sankirtan POS — ISKCON Montréal</title>
   <link rel="stylesheet" href="css/tokens.css?v=20261113">
-  <link rel="stylesheet" href="css/style.css?v=20261127">
+  <link rel="stylesheet" href="css/style.css?v=20261129">
 </head>
 <body>
 
@@ -305,11 +305,15 @@
         </div>
       </div>
 
-      <!-- Sticky totals bar (only when at least one book is added). Tapping the
-           totals opens the line-by-line summary — the fastest way to see why a
-           total is what it is (stacks) and to clear a wrong count. -->
-      <div class="totals-bar" :if="totalBooks > 0">
-        <button class="totals-summary" :onclick="openSummary()" aria-label="Show session summary">
+      <!-- Sticky totals bar. Tapping the totals opens the line-by-line summary —
+           the fastest way to see why a total is what it is (stacks) and to clear
+           a wrong count. With no book counted it offers the donation-only path. -->
+      <div class="totals-bar">
+        <div class="totals-empty" :hidden="totalBooks > 0">
+          <span class="totals-item">No book taken?</span>
+          <span class="totals-saved totals-saved--dim">Record the donation on its own</span>
+        </div>
+        <button class="totals-summary" :hidden="totalBooks === 0" :onclick="openSummary()" aria-label="Show session summary">
           <div class="totals-line">
             <span class="totals-item" :text="totalBooks + (totalBooks === 1 ? ' book' : ' books')"></span>
             <span class="totals-sep">·</span>
@@ -322,7 +326,8 @@
           <div class="totals-saved" :if="!storageError">Saved on this device ✓ · tap to review</div>
           <div class="totals-saved totals-saved--err" :if="storageError">Not saved — keep this page open</div>
         </button>
-        <button class="btn btn-primary btn-next" :onclick="gotoCollection()">Next →</button>
+        <button class="btn btn-primary btn-next" :class="totalBooks === 0 ? 'btn-next--quiet' : ''"
+                :onclick="gotoCollection()" :text="totalBooks === 0 ? 'Donation only →' : 'Next →'"></button>
       </div>
 
     </section>
@@ -331,7 +336,11 @@
     <section class="step-section" :if="step === 'collection'">
 
       <!-- Exactly what will be registered in Goloka, before any money is keyed. -->
-      <div class="summary-card">
+      <div class="summary-card" :hidden="totalBooks > 0">
+        <span class="sheet-title">Donation only</span>
+        <p class="summary-empty">No book in this session — only the money is recorded.</p>
+      </div>
+      <div class="summary-card" :hidden="totalBooks === 0">
         <div class="summary-head">
           <span class="sheet-title">This session</span>
           <button class="link-btn link-btn--danger" :if="!clearConfirm"
@@ -422,8 +431,8 @@
       </div>
 
       <button class="btn btn-primary btn-submit" :onclick="submitSession()"
-              :disabled="submitting || totalBooks === 0"
-              :text="submitting ? 'Submitting…' : 'Submit Session'"></button>
+              :disabled="submitting || (totalBooks === 0 && collectedCents === 0)"
+              :text="submitting ? 'Submitting…' : totalBooks === 0 ? 'Submit donation' : 'Submit Session'"></button>
 
     </section>
 
@@ -433,7 +442,7 @@
       <div class="confirm-card">
         <div class="confirm-icon">📚</div>
         <h2 class="confirm-title">Hare Krishna!</h2>
-        <p class="confirm-sub">Session submitted</p>
+        <p class="confirm-sub" :text="confirmResult && confirmResult.total_books === 0 ? 'Donation recorded' : 'Session submitted'"></p>
         <div class="confirm-stats">
           <div class="stat-box">
             <div class="stat-value" :text="confirmResult ? confirmResult.total_books : totalBooks"></div>
@@ -802,7 +811,7 @@
                 :text="streetBlockedReason() || streetMoneyTotals()"></span>
         </button>
         <button class="sn-btn sn-btn--filled" :onclick="submitStreet()"
-                :disabled="submitting || !!streetBlockedReason() || streetBooks() === 0">
+                :disabled="submitting || !!streetBlockedReason() || (streetBooks() === 0 && streetMoneyCents() === 0)">
           <span class="spinner spinner--sm spinner--light" :if="submitting"></span>
           <span :text="submitting ? 'Submitting…' : 'Submit'"></span>
         </button>
